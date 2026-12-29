@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dünya — geliştirme</title>
+    <script>
+      // ?sabit : başka dosyalar değişince sayfa kendiliğinden yenilenmesin
+      if (location.search.includes('sabit')) {
+        const T = class extends EventTarget { constructor() { super(); this.readyState = 0; } send() {} close() {} };
+        window.WebSocket = T;
+      }
+    </script>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #333; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #bilgi { position: fixed; left: 8px; top: 8px; font: 12px/1.4 monospace; color: #fff;
+        background: #0008; padding: 4px 8px; white-space: pre; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="bilgi"></div>
+    <script type="module">
+      // ?view=chase|top|low|wide|close|sky  ?t=saniye  ?kalite=dusuk  ?kutle=100..9000  ?az=açı (wide/low)  ?dal=1 dalmış başla  (Boşluk: dal/çık)
+      // ?guc=low-power tümleşik GPU'yu iste  ?w=1920&h=1080 sabit çözünürlük  ?dur=1 kendi döngüsünü başlatma (window.__step ile sür)
+      import * as THREE from 'three';
+      import { WORLD, CREATURE } from '/src/config.js';
+      import { createHeightfield } from '/src/world/heightfield.js';
+      import { createWorld } from '/src/world/index.js';
+      import { createSim } from '/src/sim/index.js';
+      import { createChaseCamera } from '/src/camera.js';
+
+      const q = new URLSearchParams(location.search);
+      // ?oyun : gerçek oyunu bu sayfada aç (?sabit ile birlikte uzun denemeler için)
+      if (q.has('oyun')) {
+        const page = new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html');
+        page.querySelectorAll('script').forEach((s) => s.remove());
+        document.querySelectorAll('style').forEach((s) => s.remove());
+        document.head.append(...page.head.querySelectorAll('style, link[rel=stylesheet]'));
+        document.body.replaceChildren(...page.body.childNodes);
+        await import('/src/main.js');
+        await new Promise(() => {});
+      }
+      const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+      let view = q.get('view') || 'chase';
+      const canvas = document.getElementById('c');
+      const info = document.getElementById('bilgi');
+      if (q.has('temiz')) info.style.display = 'none';
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas, antialias: true, powerPreference: q.get('guc') || 'high-performance', preserveDrawingBuffer: true,
+      });
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.toneMapping = q.get('ton') === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = num('poz', 1);
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?';
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 4200);
+      function resize() {
+        const w = num('w', innerWidth || 1280);
+        const h = num('h', innerHeight || 720);
+        renderer.setPixelRatio(num('olcek', 1));
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      addEventListener('resize', resize);
+      resize();
+
+      const t0 = performance.now();
+      const heightfield = createHeightfield();
+      const t1 = performance.now();
+      const world = createWorld({
+        renderer, scene, heightfield, arenaRadius: WORLD.arenaRadius,
+        quality: q.get('kalite') === 'dusuk' ? 'low' : 'high',
+      });
+      gl.finish();
+      const t2 = performance.now();
+
+      // --- Gerçek benzetim, yalın gövde çizimi: dalış, delik ve kızıltuz oyundakiyle aynı ---
+      const sim = createSim({ seed: num('tohum', 5), heightAt: heightfield.heightAt, arenaRadius: WORLD.arenaRadius });
+      sim.spawnPlayer({ name: 'Deneme', skin: 0 });
+      const creatures = sim.state.creatures;
+      const player = () => creatures.find((c) => c.isPlayer) ?? creatures[0];
+      sim.debug.place(creatures.indexOf(player()), {
+        x: num('x', -40), z: num('z', 60), heading: num('yon', 0.4), mass: num('kutle', 260), dived: q.has('dal'),
+      });
+      const input = { turn: 0, dive: 0 };
+      function moveAll(dt, time) {
+        input.turn = 0.45 * Math.sin(time * 0.42) + 0.2 * Math.sin(time * 1.1);
+        sim.step(dt, input);
+        input.dive = 0;
+        for (const e of sim.drainEvents()) {
+          const power = e.type === 'dive' ? 0.35 : e.type === 'death' ? 0.9 : e.type === 'slam' || e.type === 'breach' ? 0.35 + (e.strength ?? 0.5) * 0.65 : 0;
+          if (power) world.shock(e.x, e.y, e.z, power, creatures.find((c) => c.id === e.id)?.radius ?? 9);
+          if (e.type === 'slam' || e.type === 'breach') world.burst(e.x, e.y, e.z, 0.35 + (e.strength ?? 0.5) * 0.65);
+          else if (e.type === 'dive') world.burst(e.x, e.y, e.z, 0.45);
+          else if (e.type === 'death') {
+            world.burst(e.x, e.y, e.z, 1);
+            if (e.id === sim.state.playerId) sim.spawnPlayer({ name: 'Deneme', skin: 0 });
+          }
+        }
+      }
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3c4a4e, roughness: 0.55, metalness: 0.1 });
+      const bodyMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 24, 14), bodyMat, (CREATURE.maxCreatures + 2) * CREATURE.maxNodes);
+      bodyMesh.castShadow = bodyMesh.receiveShadow = true;
+      bodyMesh.frustumCulled = false;
+      if (!q.has('bos')) scene.add(bodyMesh);
+      const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+      const taper = (t) => (t < 0.62 ? 1 : 1 - 0.68 * ((t - 0.62) / 0.38));
+      function drawBodies() {
+        let n = 0;
+        for (const c of creatures) for (let i = 0; c.alive && i < c.nodeCount; i++) {
+          const j = Math.max(0, i - 1), o = i * 3, u = Math.min(c.nodeCount - 1, i + 1) * 3;
+          D.set(c.spine[j * 3] - c.spine[u], c.spine[j * 3 + 1] - c.spine[u + 1], c.spine[j * 3 + 2] - c.spine[u + 2]).normalize();
+          Q.setFromUnitVectors(X, D);
+          const w = c.radius * taper(i / (c.nodeCount - 1)) * (i === 0 ? 0.85 : 1);
+          M.compose(P.set(c.spine[o], c.spine[o + 1], c.spine[o + 2]), Q, S.set(c.spacing * 1.25, w * 0.8, w * 1.25));
+          bodyMesh.setMatrixAt(n++, M);
+        }
+        bodyMesh.count = n;
+        bodyMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // --- Kameralar ---
+      const chase = createChaseCamera({ camera, heightAt: heightfield.heightAt });
+      const stub = { getRiderPose: () => false };
+      const az = num('az', 0);
+      function place(dt) {
+        const c = player();
+        const big = c.radius / 2.6;
+        const h = heightfield.heightAt;
+        const aim = (px, py, pz, lx, ly, lz, fov = 60) => {
+          camera.position.set(px, Math.max(py, h(px, pz) + 0.6), pz);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(lx, ly, lz);
+          if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+        };
+        if (view === 'chase') return chase.chase(dt, c, stub);
+        if (view === 'top') return aim(c.x - 30, c.y + num('yuk', 110 * big), c.z, c.x + 1, c.y, c.z, 55);
+        if (view === 'low') {
+          const a = c.heading + 1.2 + az;
+          const px = c.x + Math.cos(a) * 26 * big, pz = c.z + Math.sin(a) * 26 * big;
+          return aim(px, h(px, pz) + 1.7, pz, c.x, c.y + 1, c.z, 60);
+        }
+        if (view === 'close') {
+          const a = az;
+          const px = c.x + 60, pz = c.z + 40;
+          return aim(px, h(px, pz) + num('yuk', 1.6), pz, px + Math.cos(a) * 9, h(px + Math.cos(a) * 9, pz + Math.sin(a) * 9), pz + Math.sin(a) * 9, 55);
+        }
+        if (view === 'sky') return aim(c.x, c.y + 12, c.z, c.x + Math.cos(az) * 100, c.y + 12 + num('yuk', 40), c.z + Math.sin(az) * 100, 75);
+        const px = c.x - Math.cos(az) * 120, pz = c.z - Math.sin(az) * 120; // wide
+        aim(px, h(px, pz) + num('yuk', 26), pz, c.x + Math.cos(az) * 60, c.y + 4, c.z + Math.sin(az) * 60, 60);
+      }
+
+      let time = 0;
+      const args = { camera, focus: { x: 0, z: 0 }, creatures, time: 0, salt: sim.state.salt };
+      function step(dt, draw = true) {
+        time += dt;
+        moveAll(dt, time);
+        place(dt);
+        camera.updateMatrixWorld();
+        args.focus.x = player().x;
+        args.focus.z = player().z;
+        args.time = time;
+        world.update(dt, args);
+        if (draw) {
+          drawBodies();
+          renderer.info.reset();
+          renderer.render(scene, camera);
+        }
+      }
+      renderer.info.autoReset = false;
+
+      const skip = num('t', 4);
+      for (let i = 0; i < skip * 30; i++) step(1 / 30, false);
+      step(1 / 60);
+      const t3 = performance.now();
+
+      // GPU süresi: EXT_disjoint_timer_query_webgl2
+      const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+      async function measure(frames = 40, fn = () => step(1 / 60)) {
+        if (!ext) return null;
+        const out = [];
+        for (let i = 0; i < frames; i++) {
+          const query = gl.createQuery();
+          gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
+          fn();
+          gl.endQuery(ext.TIME_ELAPSED_EXT);
+          gl.flush();
+          for (let k = 0; k < 200 && !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE); k++) await new Promise((r) => setTimeout(r, 2));
+          out.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6);
+          gl.deleteQuery(query);
+        }
+        out.sort((a, b) => a - b);
+        return { medyan: +out[out.length >> 1].toFixed(2), p90: +out[Math.floor(out.length * 0.9)].toFixed(2), enAz: +out[0].toFixed(2) };
+      }
+
+      const line = () => `${gpu}\nyükseklik ${(t1 - t0) | 0} ms · dünya ${(t2 - t1) | 0} ms · ileri sarma ${(t3 - t2) | 0} ms\n` +
+        `${renderer.domElement.width}x${renderer.domElement.height} · çizim ${renderer.info.render.calls} · üçgen ${(renderer.info.render.triangles / 1000) | 0}k`;
+      info.textContent = line();
+
+      let last = 0, acc = 0, frames = 0;
+      const speed = num('hiz', 1);
+      if (!q.has('dur')) renderer.setAnimationLoop((now) => {
+        const raw = last ? (now - last) / 1000 : 0;
+        last = now;
+        step(Math.min(raw, 0.05) * speed);
+        acc += raw; frames++;
+        if (acc > 1) { info.textContent = `${(frames / acc).toFixed(0)} fps\n` + line(); acc = 0; frames = 0; }
+      });
+      addEventListener('keydown', (e) => {
+        const c = player();
+        if (e.code === 'Space') input.dive = c.diving ? -1 : 1;
+        if (e.code === 'KeyB') world.burst(c.x + 20, c.y, c.z, 1);
+        if (e.code === 'KeyN') world.shock(c.x + Math.cos(c.heading) * 30, c.y, c.z + Math.sin(c.heading) * 30, 1, c.radius);
+        const v = { Digit1: 'chase', Digit2: 'top', Digit3: 'low', Digit4: 'wide', Digit5: 'close', Digit6: 'sky' }[e.code];
+        if (v) { view = v; chase.cut(); }
+      });
+      window.__step = step;
+      window.__sandmaw = { sim, renderer, scene, camera, world, step, screen: 'game', dev: true }; // oyundakiyle aynı arayüz
+      window.__dev = { THREE, renderer, scene, camera, world, creatures, measure, gpu, heightfield, setView: (v) => { view = v; chase.cut(); }, get time() { return time; }, info: line };
+    </script>
+  </body>
+</html>

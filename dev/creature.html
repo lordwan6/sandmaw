@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><title>Sandmaw — yaratık denemesi</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#222}canvas{display:block;width:100%;height:100%}#h{position:fixed;left:8px;top:8px;color:#fff;font:12px monospace;text-shadow:0 1px 2px #000}</style>
+<canvas id="c"></canvas><div id="h"></div>
+<script type="module">
+// ?view=chase|side|head|rider|front|far|plate  ?strain=1  ?buck=1  ?slam=1 (3 saniyede bir çakılma)  ?mass=100  ?boost=1  ?stamina=0.1  ?skin=0  ?n=11  ?turn=0.6  ?jaw=1  ?dive=1 (ilk yaratık dalıp çıkar)  ?sim=1 (gerçek benzetim)
+import * as THREE from 'three';
+import { SUN, CREATURE, DIVE } from '/src/config.js';
+import { createHeightfield } from '/src/world/heightfield.js';
+import { createCreatureView } from '/src/creature/index.js';
+import { createSim } from '/src/sim/index.js';
+import { createChaseCamera } from '/src/camera.js';
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc9a27a); scene.fog = new THREE.Fog(0xc9a27a, 200, 1600);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 4000);
+const hf = createHeightfield(); const { heightAt, normalAt } = hf;
+const sunDir = new THREE.Vector3(Math.cos(SUN.azimuth) * Math.cos(SUN.elevation), Math.sin(SUN.elevation), Math.sin(SUN.azimuth) * Math.cos(SUN.elevation));
+const sun = new THREE.DirectionalLight(0xffc98a, 4.2);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
+Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 1, far: 700 });
+scene.add(sun, sun.target, new THREE.HemisphereLight(0x9fc4d6, 0xa8683a, 1.3));
+const g = new THREE.PlaneGeometry(1600, 1600, 420, 420).rotateX(-Math.PI / 2);
+for (let i = 0, p = g.attributes.position; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
+g.computeVertexNormals();
+const land = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.56, 0.305, 0.13), roughness: 1 }));
+land.receiveShadow = true; scene.add(land);
+
+// Sahte benzetim: düğümler öndekini izler; gömülme, başın kat ettiği yolun işlevidir (tünel kuralı)
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const masses = [num('mass', 100), 300, 800, 2000, 5000, 150, 1200, 500, 9000, 220, 100];
+const PERIOD = 420;
+function buried(c, s) {
+  const back = c.travel - s; // gövdenin yol üzerindeki yeri
+  let b = 0;
+  if (q.has('dive') && c.id === 0 && back > 0) { const u = back % PERIOD; b = smooth(150, 195, u) * (1 - smooth(330, 375, u)); }
+  const tail = smooth(0.64, 1, s / c.length) * 1.17;
+  return -CREATURE.rideHeight + Math.max(b * (DIVE.depth + CREATURE.rideHeight), tail);
+}
+function make(id, mass, skin, x, z, h) {
+  const radius = CREATURE.radius(mass), length = CREATURE.length(mass), spacing = CREATURE.spacing(radius);
+  const c = { id, name: 'b' + id, skin, isPlayer: id === 0, alive: true, mass, score: mass | 0, kills: 0, radius, length, spacing, x, y: 0, z, heading: h, pitch: 0, roll: 0, travel: 0, diving: false, depth: 0, breath: 1,
+    speed: 34, verticalSpeed: 0, airborne: false, turn: 0, jaw: 0, spine: new Float32Array(CREATURE.maxNodes * 3), bury: new Float32Array(CREATURE.maxNodes), nodeCount: Math.min(CREATURE.maxNodes, Math.ceil(length / spacing) + 1), outsideTime: 0 };
+  for (let i = 0; i < c.nodeCount; i++) c.spine.set([x - Math.cos(h) * spacing * i, 0, z - Math.sin(h) * spacing * i], i * 3);
+  return c;
+}
+const real = q.has('sim') ? createSim({ seed: num('sim', 1), heightAt, arenaRadius: 1000 }) : null;
+if (real) real.spawnPlayer({ name: 'deneme', skin: num('skin', 0) });
+const state = real?.state ?? { time: 0, playerId: 0, creatures: [] };
+const me = () => (real ? state.creatures.find((c) => c.id === state.playerId && c.alive) ?? state.creatures.find((c) => c.alive) : state.creatures[0]);
+for (let i = 0, n = real ? 0 : num('n', 11); i < n; i++) {
+  const a = i * 2.4, d = i ? 90 + i * 34 : 0;
+  state.creatures.push(make(i, masses[i % masses.length], (num('skin', 0) + i) % 6, Math.cos(a) * d, Math.sin(a) * d, a + 1.8));
+}
+function sim(dt) {
+  if (real) {
+    const dive = q.has('dive') ? (Math.floor(state.time / 5) % 2 ? 1 : -1) : 0;
+    real.step(dt, { turn: num('turn', Math.sin(state.time * 0.35) * 0.5), dive });
+    real.drainEvents();
+    return;
+  }
+  state.time += dt;
+  for (const c of state.creatures) {
+    if (!c.alive) continue;
+    const want = c.id === 0 && q.has('turn') ? num('turn', 0) : Math.sin(state.time * 0.35 + c.id * 1.9) * 0.6;
+    c.turn += (want - c.turn) * Math.min(1, dt * 3);
+    c.boosting = q.has('boost'); c.stamina = num('stamina', 1); c.speed = c.boosting ? 60 : 34; c.strain = num('strain', 0); c.buck = num('buck', 0) * Math.sin(state.time * 1.3);
+    if (q.has('slam')) { const u = state.time % 3; c.airborne = u > 2.2 && u < 2.6; c.verticalSpeed = -20 * num('slam', 1); }
+    c.heading += c.turn * dt * 0.75 * Math.sqrt(6 / c.radius);
+    const r = Math.hypot(c.x, c.z);
+    if (r > 520) c.heading += Math.sin(Math.atan2(-c.z, -c.x) - c.heading) * dt * 0.8;
+    c.jaw = q.has('jaw') ? num('jaw', 0) : Math.max(0, Math.sin(state.time * 1.1 + c.id));
+    c.x += Math.cos(c.heading) * c.speed * dt; c.z += Math.sin(c.heading) * c.speed * dt; c.travel += c.speed * dt;
+    const s = c.spine;
+    s[0] = c.x; s[2] = c.z;
+    for (let i = 0; i < c.nodeCount; i++) {
+      const o = i * 3;
+      if (i) { const dx = s[o] - s[o - 3], dz = s[o + 2] - s[o - 1], k = c.spacing / (Math.hypot(dx, dz) || 1); s[o] = s[o - 3] + dx * k; s[o + 2] = s[o - 1] + dz * k; }
+      c.bury[i] = buried(c, i * c.spacing);
+      s[o + 1] = heightAt(s[o], s[o + 2]) - c.bury[i] * c.radius;
+    }
+    c.y = s[1];
+    c.pitch = Math.atan2(s[1] - s[4], c.spacing);
+  }
+}
+const view = await createCreatureView({ scene, heightAt, normalAt, sunDirection: sunDir, maxCreatures: CREATURE.maxCreatures });
+const foot = new THREE.Vector3(), quat = new THREE.Quaternion();
+let mode = q.get('view') ?? 'chase';
+// Ölçüler metre: eyere göre ileri, yukarı, sağ -> bakış noktası
+function look(ahead, up, right, a2, u2, r2 = 0) {
+  const c = me(), k = 3 * CREATURE.saddleBack / 4.2, fx = c.x - foot.x, fz = c.z - foot.z, l = Math.hypot(fx, fz) || k, x = fx / l, z = fz / l;
+  const y = Math.max(foot.y, heightAt(foot.x, foot.z) + c.radius * 0.45);
+  camera.position.set(foot.x + x * ahead - z * right, y + up, foot.z + z * ahead + x * right);
+  camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.5);
+  camera.lookAt(foot.x + x * a2 - z * r2, y + u2, foot.z + z * a2 + x * r2);
+}
+const R = () => me().radius;
+const VIEWS = {
+  chase: () => look(-(13 + 0.95 * R()), 5.2 + 0.6 * R(), 0, 46, -4), side: () => look(R(), R() * 1.2, R() * 7, R(), -R() * 0.4),
+  head: () => look(R() * 8.5, R() * 0.3, R() * 3.4, R() * 4, -R() * 0.5), rider: () => look(3.6, 2.2, 3.4, 0.2, 1.3), front: () => look(5.2, 1.6, -1.2, 0, 1.2), far: () => look(-120, 95, 70, 0, 0),
+};
+VIEWS.plate = () => { const s = num('turn', 1) < 0 ? 1 : -1; look(R() * -0.15, 4, R() * 0.9 * s, R() * 0.9, -R() * 0.1, R() * 0.7 * s); };
+const chaseCam = createChaseCamera({ camera, heightAt });
+function resize() { const w = innerWidth || 1280, h = innerHeight || 720; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let cpu = 0;
+function step(dt, draw = true) {
+  sim(dt);
+  const c = me();
+  if (!view.getRiderPose(c.id, foot, quat)) foot.set(c.x, c.y + c.radius, c.z);
+  if (mode === 'chase') chaseCam.chase(dt, c, view, false); else VIEWS[mode]();
+  const t0 = performance.now();
+  view.update(dt, state, camera);
+  cpu += (performance.now() - t0 - cpu) * 0.05;
+  sun.target.position.set(foot.x, foot.y, foot.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 320);
+  if (draw) renderer.render(scene, camera);
+}
+// Ekran kartı süresi: aynı kareyi yaratıklı ve yaratıksız çizer
+async function gpu(frames = 30) {
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  if (!ext) return null;
+  const rest = new Set([land, sun, sun.target]);
+  const time = async (on) => {
+    for (const o of scene.children) if (o.isMesh && !rest.has(o)) o.layers.set(on ? 0 : 5);
+    const query = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
+    for (let i = 0; i < frames; i++) renderer.render(scene, camera);
+    gl.endQuery(ext.TIME_ELAPSED_EXT); gl.flush();
+    for (let i = 0; i < 200 && !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE); i++) await new Promise((r) => setTimeout(r, 10));
+    return gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6 / frames;
+  };
+  await time(true);
+  const without = await time(false), all = await time(true);
+  return { all, without, creatures: all - without };
+}
+Object.assign(window, { __step: step, __state: state, __view: view, __renderer: renderer, __scene: scene, __camera: camera, __foot: foot, __me: me, __gpu: gpu, __setView: (m) => { mode = m; }, __cpu: () => cpu });
+let last = performance.now(), paused = q.has('pause');
+window.__pause = (v) => { paused = v; };
+renderer.setAnimationLoop((now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) { step(dt); document.getElementById('h').textContent = `cpu ${cpu.toFixed(2)} ms  çizim ${renderer.info.render.calls}  üçgen ${renderer.info.render.triangles}`; } });
+window.__ready = true;
+</script>
+</html>

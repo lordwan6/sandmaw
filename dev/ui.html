@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sandmaw — arayüz ve ses denemesi</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #d9a05c;
+      }
+      #world {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #dev {
+        position: fixed;
+        top: 50%;
+        left: 0;
+        z-index: 50;
+        display: grid;
+        gap: 3px;
+        width: 148px;
+        padding: 6px;
+        transform: translateY(-50%);
+        background: #fff;
+        color: #222;
+        font: 11px/1.3 system-ui, sans-serif;
+      }
+      #dev[hidden] {
+        display: none;
+      }
+      #dev button {
+        padding: 3px 5px;
+        font: inherit;
+        text-align: left;
+      }
+      #dev div {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="ui"></div>
+    <aside id="dev" hidden></aside>
+    <script type="module">
+      import { createUI } from '../src/ui/index.js';
+      import { createAudio } from '../src/audio/index.js';
+      import { CREATURE, DIVE, SALT, SKINS, WORLD } from '../src/config.js';
+
+      // ------------------------------------------------ sahte zemin
+      const world = document.getElementById('world');
+      function paintWorld() {
+        const w = (world.width = innerWidth);
+        const h = (world.height = innerHeight);
+        const c = world.getContext('2d');
+        const horizon = h * 0.42;
+        const sky = c.createLinearGradient(0, 0, 0, horizon);
+        sky.addColorStop(0, '#9cc7c4');
+        sky.addColorStop(1, '#f4e2bd');
+        c.fillStyle = sky;
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = 'rgba(255,255,255,.55)';
+        c.lineWidth = 5;
+        c.beginPath();
+        c.ellipse(w / 2, horizon * 1.5, w * 0.8, horizon * 1.35, 0, Math.PI, 0);
+        c.stroke();
+        for (let i = 0; i < 7; i++) {
+          const y = horizon + ((h - horizon) * i * i) / 42;
+          const sand = c.createLinearGradient(0, y - 20, 0, y + h * 0.3);
+          sand.addColorStop(0, '#f6cd8d');
+          sand.addColorStop(1, '#c98646');
+          c.fillStyle = sand;
+          c.beginPath();
+          c.moveTo(0, h);
+          for (let x = 0; x <= w; x += 16) c.lineTo(x, y + Math.sin(x / (110 + i * 40) + i * 2) * (5 + i * 4));
+          c.lineTo(w, h);
+          c.fill();
+        }
+      }
+      paintWorld();
+      addEventListener('resize', paintWorld);
+
+      // ------------------------------------------------ sahte simülasyon
+      // Kuma serili damarlar: gürültülü eğriler boyunca bırakılmış tuz
+      function fakeSalt() {
+        const n = SALT.resolution;
+        const cell = SALT.size / n;
+        const data = new Uint8Array(n * n);
+        for (let v = 0; v < SALT.veins; v++) {
+          const a0 = Math.random() * 6.28;
+          const d0 = Math.sqrt(Math.random()) * 900;
+          let x = Math.cos(a0) * d0, z = Math.sin(a0) * d0, a = Math.random() * 6.28;
+          const wide = 7 + Math.random() * 16;
+          for (let s = 0; s < 60 + Math.random() * 90; s++) {
+            a += (Math.random() - 0.5) * 0.5;
+            x += Math.cos(a) * 4;
+            z += Math.sin(a) * 4;
+            const cx = Math.floor(x / cell + n / 2), cz = Math.floor(z / cell + n / 2), r = Math.ceil(wide / cell);
+            for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+              const gx = cx + i, gz = cz + j, d = Math.hypot(i, j) * cell / wide;
+              if (gx < 0 || gz < 0 || gx >= n || gz >= n || d > 1) continue;
+              const k = gz * n + gx;
+              data[k] = Math.max(data[k], 230 * (1 - d * d) * (0.55 + 0.45 * Math.random()));
+            }
+          }
+        }
+        return { size: SALT.size, resolution: n, data, version: 1, dirty: null };
+      }
+      function graze(c) {
+        const s = state.salt, n = s.resolution, cell = s.size / n, r = Math.ceil(c.radius / cell);
+        const cx = Math.floor(c.x / cell + n / 2), cz = Math.floor(c.z / cell + n / 2);
+        let taken = 0;
+        for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+          const gx = cx + i, gz = cz + j;
+          if (gx < 0 || gz < 0 || gx >= n || gz >= n || i * i + j * j > r * r) continue;
+          taken += s.data[gz * n + gx];
+          s.data[gz * n + gx] = 0;
+        }
+        if (taken) s.version++;
+        return taken / 255;
+      }
+
+      const NAMES = ['', 'Poyraz', 'Karaçalı', 'İğde Dikeni', 'Şimşek', 'Tuzcu Gülşah', 'Yıldırım Ağıl', 'Çöl Faresi 77', 'Ilgın', 'Üçgöz', 'Bozkır', 'Hışır', 'Kör Pusula', 'WWWWWWWWWWWWWWWW'];
+      const rnd = (a, b) => a + Math.random() * (b - a);
+      const state = { time: 0, playerId: -1, creatures: [], salt: fakeSalt() };
+
+      function place(c, x, z) {
+        c.x = x;
+        c.z = z;
+        for (let i = 0; i < CREATURE.maxNodes; i++) {
+          c.spine[i * 3] = x - Math.cos(c.heading) * c.spacing * i;
+          c.spine[i * 3 + 2] = z - Math.sin(c.heading) * c.spacing * i;
+        }
+      }
+      function grow(c, mass) {
+        c.mass = mass;
+        c.score = Math.round(mass - 100) * 10;
+        c.radius = CREATURE.radius(mass);
+        c.length = CREATURE.length(mass);
+        c.spacing = CREATURE.spacing(c.radius);
+        c.nodeCount = Math.min(CREATURE.maxNodes, Math.ceil(c.length / c.spacing) + 1);
+      }
+      for (let i = 0; i < 11; i++) {
+        const c = {
+          id: i, name: NAMES[i], skin: i % SKINS.length, isPlayer: i === 0, alive: true, kills: 0,
+          y: 0, heading: rnd(-3, 3), pitch: 0, roll: 0, speed: 34, verticalSpeed: 0, airborne: false,
+          diving: false, depth: 0, breath: 1, bury: new Float32Array(CREATURE.maxNodes), bite: 0, biteClock: 0,
+          turn: 0, jaw: 0, spine: new Float32Array(CREATURE.maxNodes * 3), outsideTime: 0, wish: 0, clock: 0, strain: 0, buck: 0,
+        };
+        grow(c, i === 0 ? 150 : 100 + i * i * 22);
+        const a = rnd(0, 6.28);
+        const d = Math.sqrt(Math.random()) * 850;
+        place(c, i ? Math.cos(a) * d : 120, i ? Math.sin(a) * d : -260);
+        state.creatures.push(c);
+      }
+      const me = state.creatures[0];
+      const near = state.creatures[1];
+      let playing = false;
+      const input = { turn: null, storm: false, auto: true, frozen: false, buck: 0, flash: 0 };
+
+      function step(dt) {
+        state.time += dt;
+        for (const c of state.creatures) {
+          if (!c.alive) continue;
+          c.clock -= dt;
+          if (c.clock <= 0) {
+            c.clock = rnd(0.8, 2.6);
+            const inward = Math.atan2(-c.z, -c.x) - c.heading;
+            const back = Math.atan2(Math.sin(inward), Math.cos(inward));
+            c.wish = Math.hypot(c.x, c.z) > 820 ? Math.sign(back) : rnd(-1, 1);
+          }
+          const wish = c === me && input.turn !== null ? input.turn : c.wish;
+          c.turn += (wish - c.turn) * Math.min(1, dt * 4);
+          c.heading += c.turn * 0.42 * dt;
+          c.speed = 36 + 10 * Math.sin(state.time * 0.4 + c.id);
+          const x = c.x + Math.cos(c.heading) * c.speed * dt;
+          const z = c.z + Math.sin(c.heading) * c.speed * dt;
+          c.x = x;
+          c.z = z;
+          c.spine[0] = x;
+          c.spine[2] = z;
+          for (let i = 1; i < c.nodeCount; i++) {
+            const a = (i - 1) * 3;
+            const b = i * 3;
+            const dx = c.spine[b] - c.spine[a];
+            const dz = c.spine[b + 2] - c.spine[a + 2];
+            const l = Math.hypot(dx, dz) || 1;
+            c.spine[b] = c.spine[a] + (dx / l) * c.spacing;
+            c.spine[b + 2] = c.spine[a + 2] + (dz / l) * c.spacing;
+          }
+          // Dalış: başın derinliği gövde boyunca sırayla geriye akar
+          if (c !== me && Math.random() < dt * 0.06) command(c, c.diving ? -1 : 1);
+          c.breath = Math.min(1, Math.max(0, c.breath + (c.depth > 0.5 ? -dt / DIVE.breath : dt / DIVE.recharge)));
+          if (c.diving && c.breath <= 0) command(c, -1);
+          const was = c.depth;
+          c.depth = Math.min(1, Math.max(0, c.depth + (c.diving ? dt : -dt) / 1.1));
+          if (was < 0.5 && c.depth >= 0.5) fire({ type: 'dive', id: c.id, x: c.x, y: 0, z: c.z });
+          if (was > 0.5 && c.depth <= 0.5) fire({ type: 'breach', id: c.id, x: c.x, y: 0, z: c.z, strength: 0.75 });
+          const flow = Math.min(1, (c.speed * dt) / c.spacing);
+          c.tunnel ||= new Float32Array(CREATURE.maxNodes);
+          c.tunnel[0] = c.depth * DIVE.depth;
+          for (let i = c.nodeCount - 1; i > 0; i--) c.tunnel[i] += (c.tunnel[i - 1] - c.tunnel[i]) * flow;
+          for (let i = 0; i < c.nodeCount; i++) c.bury[i] = Math.max(c.tunnel[i], Math.max(0, i / c.nodeCount - 0.66) * 3.6) - 0.05;
+          if (c.depth < 0.4) c.bite += graze(c);
+          c.biteClock -= dt;
+          if (c.bite > 0.5 && c.biteClock <= 0) {
+            c.biteClock = 1 / 6;
+            if (c !== me || playing) fire({ type: 'eat', id: c.id, x: c.x, y: 0, z: c.z, value: c.bite });
+            if (c === me) grow(c, c.mass + c.bite * 0.2);
+            c.bite = 0;
+          }
+        }
+        // Direniş: hayvan bir yana çeker, zorlanma ağır ağır yükselip iner
+        me.strain += ((input.buck ? 0.85 : 0) - me.strain) * Math.min(1, dt * 2.5);
+        me.buck += (input.buck - me.buck) * Math.min(1, dt * 2.5);
+        input.flash = Math.max(0, input.flash - dt * 3);
+        me.outsideTime = input.storm ? Math.min(3.9, me.outsideTime + dt) : 0;
+      }
+
+      function command(c, dive) {
+        if (dive > 0 && !c.diving && c.breath >= DIVE.minBreath) c.diving = true;
+        else if (dive < 0) c.diving = false;
+      }
+      const toggleDive = () => command(me, me.diving ? -1 : 1);
+
+      // Oyuncunun arkasındaki sahte kamera (yalnızca ses yönü için)
+      const camera = { matrixWorld: { elements: new Float32Array(16) } };
+      function aimCamera() {
+        const e = camera.matrixWorld.elements;
+        e[0] = -Math.sin(me.heading);
+        e[2] = Math.cos(me.heading);
+        e[5] = 1;
+        e[12] = me.x - Math.cos(me.heading) * 60;
+        e[13] = 24;
+        e[14] = me.z - Math.sin(me.heading) * 60;
+      }
+
+      // ------------------------------------------------ arayüz + ses
+      const audio = createAudio();
+      const log = [];
+      const ui = createUI({
+        root: document.getElementById('ui'),
+        onPlay: ({ name, skin }) => {
+          log.push(['play', name, skin]);
+          audio.unlock();
+          me.name = name;
+          me.skin = skin;
+          me.alive = true;
+          state.playerId = 0;
+          playing = true;
+          ui.showGame();
+          fire({ type: 'spawn', id: 0, x: me.x, y: 0, z: me.z });
+        },
+        onDive: () => { log.push(['dive']); toggleDive(); },
+        onMute: (value) => {
+          log.push(['mute', value]);
+          audio.setMuted(value);
+        },
+      });
+      ui.showMenu();
+
+      function fire(event) {
+        ui.event(event);
+        audio.event(event, { player: state.playerId < 0 ? null : me });
+      }
+      const eat = () => fire({ type: 'eat', id: 0, x: me.x, y: 0, z: me.z, value: 1 });
+      const slam = (strength, c = me) => fire({ type: 'slam', id: c.id, x: c.x, y: 0, z: c.z, strength });
+      const die = (victim, killer, reason = 'body') =>
+        fire({
+          type: 'death', id: victim.id, killerId: killer ? killer.id : -1, reason, x: victim.x, y: 0, z: victim.z,
+          name: victim.name, killerName: killer ? killer.name : '',
+        });
+      function endRun(reason) {
+        const killer = reason === 'storm' ? null : near;
+        die(me, killer, reason);
+        playing = false;
+        input.storm = false;
+        state.playerId = -1;
+        ui.showDeath({ score: me.score, rank: 9, kills: 2, seconds: 134, killerName: killer ? killer.name : '', reason });
+      }
+      const others = () => state.creatures.filter((c) => c !== me);
+      const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+      const actions = {
+        Menü: () => { playing = false; state.playerId = -1; ui.showMenu(); },
+        Oyun: () => document.querySelector('.kk-play').click(),
+        'Öl: gövde': () => endRun('body'),
+        'Öl: kafa': () => endRun('head'),
+        'Öl: fırtına': () => endRun('storm'),
+        'Fırtına aç/kapa': () => { input.storm = !input.storm; },
+        'Sınıra git': () => { me.heading = 0; place(me, WORLD.arenaRadius - 90, 0); },
+        'Havada aç/kapa': () => { me.airborne = !me.airborne; },
+        'Sola as': () => { input.turn = -1; },
+        'Sağa as': () => { input.turn = 1; },
+        'Dümeni bırak': () => { input.turn = null; },
+        'Dal / çık': toggleDive,
+        'Nefesi bitir': () => { me.breath = 0.2; },
+        'Uzak bakış': () => ui.setFarView(!document.querySelector('.kk').classList.contains('is-far')),
+        'Tuz ye': eat,
+        'Tuz şöleni': () => { for (let i = 0; i < 18; i++) setTimeout(eat, i * 167); },
+        'Çakıl hafif': () => slam(0.3),
+        'Çakıl sert': () => slam(1),
+        'Ben kırdım': () => die(pick(others()), me),
+        'Başkası kırdı': () => { const [a, b] = [near, pick(others())]; die(b, a); },
+        'Yakına getir': () => place(near, me.x - Math.sin(me.heading) * 90, me.z + Math.cos(me.heading) * 90),
+        'Dev solda': () => { grow(near, 5200); place(near, me.x + Math.sin(me.heading) * 150, me.z - Math.cos(me.heading) * 150); },
+        'Dev sağda': () => { grow(near, 5200); place(near, me.x - Math.sin(me.heading) * 150, me.z + Math.cos(me.heading) * 150); },
+        'Sola diren': () => { input.buck = -1; },
+        'Sağa diren': () => { input.buck = 1; },
+        'Yatıştır': () => { input.buck = 0; },
+        'Şimşek': () => { input.flash = 1; },
+        'Böğür': () => fire({ type: 'roar', id: me.id, x: me.x, y: 0, z: me.z }),
+        'Hızlan aç/kapa': () => { me.boosting = !me.boosting; me.stamina = me.boosting ? 0.15 : 1; },
+        'Büyüt': () => grow(me, me.mass * 1.6),
+        'Olaylar aç/kapa': () => { input.auto = !input.auto; },
+      };
+      const dev = document.getElementById('dev');
+      const grid = document.createElement('div');
+      const tip = document.createElement('p');
+      tip.textContent = 'H: bu paneli gizle / göster';
+      tip.style.margin = '0';
+      dev.append(tip, grid);
+      for (const [label, run] of Object.entries(actions)) {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.addEventListener('click', () => { run(); button.blur(); });
+        grid.append(button);
+      }
+      dev.hidden = new URLSearchParams(location.search).has('temiz');
+
+      const held = new Set();
+      addEventListener('keydown', (e) => {
+        if (e.code === 'KeyH') dev.hidden = !dev.hidden;
+        if (e.repeat || e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space' && playing) { e.preventDefault(); toggleDive(); }
+        if (e.code === 'KeyC') ui.setFarView(true);
+        held.add(e.code);
+        steer();
+      });
+      addEventListener('keyup', (e) => { if (e.code === 'KeyC') ui.setFarView(false); held.delete(e.code); steer(); });
+      function steer() {
+        const right = held.has('KeyD') || held.has('ArrowRight');
+        const left = held.has('KeyA') || held.has('ArrowLeft');
+        input.turn = right || left ? right - left : null;
+      }
+
+      let last = performance.now();
+      let fps = 60;
+      let nextEvent = 1;
+      function frame(now) {
+        const dt = Math.min(0.1, (now - last) / 1000);
+        last = now;
+        if (dt > 0) fps += (1 / dt - fps) * 0.05;
+        if (!input.frozen) step(dt);
+        aimCamera();
+        if (playing && input.auto && (nextEvent -= dt) <= 0) {
+          nextEvent = rnd(0.3, 1.4);
+          const roll = Math.random();
+          if (roll < 0.6) slam(rnd(0.2, 0.9), pick(state.creatures));
+          else { const v = pick(others()); die(v, Math.random() < 0.25 ? null : pick(others()), Math.random() < 0.25 ? 'storm' : 'body'); }
+        }
+        ui.update(dt, state, { arenaRadius: WORLD.arenaRadius, fps });
+        audio.update(dt, { player: playing ? me : null, camera, state, lightning: input.flash });
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      // ------------------------------------------------ ses ölçümü (hoparlörsüz)
+      // Senaryoyu OfflineAudioContext'te çalar; tepe, RMS, NaN ve ani sıçramaları ölçer.
+      const body = (id, x, z, more = {}) => ({
+        id, x, z, y: 0, heading: 0, speed: 40, radius: 9, length: 225, verticalSpeed: 0, strain: 0, buck: 0, depth: 0, breath: 1, diving: false, turn: 0, airborne: false, alive: true,
+        outsideTime: 0, nodeCount: 1, spine: new Float32Array(3), ...more,
+      });
+      async function measure(seconds, script) {
+        const rate = 44100;
+        const hop = Math.ceil(rate / 30 / 128) * 128;
+        const context = new OfflineAudioContext(2, rate * seconds, rate);
+        const began = performance.now();
+        const rig = createAudio({ context });
+        rig.unlock();
+        const buildMs = Math.round(performance.now() - began);
+        const w = { player: body(0, 0, 0), creatures: [], camera: { matrixWorld: { elements: [0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, -60, 24, 0, 1] } }, body };
+        const errors = [];
+        let busiest = 0;
+        for (let f = 0; f * hop < rate * seconds; f++) {
+          context.suspend((f * hop) / rate).then(() => {
+            try {
+              script((f * hop) / rate, (e) => rig.event(e, { player: w.player }), w, rig);
+              rig.update(1 / 29, { player: w.player, camera: w.camera, state: { creatures: w.creatures }, lightning: w.lightning || 0 });
+              busiest = Math.max(busiest, rig.stats().voices);
+            } catch (error) {
+              errors.push(String(error));
+            }
+            context.resume();
+          });
+        }
+        const out = await context.startRendering();
+        await new Promise((r) => setTimeout(r, 80));
+        const channels = [out.getChannelData(0), out.getChannelData(1)];
+        const db = (power) => Math.round(10 * Math.log10(power + 1e-12));
+        let peak = 0, sum = 0, bad = 0, jump = 0, offset = 0;
+        for (const d of channels) {
+          let previous = 0;
+          for (const v of d) {
+            if (!Number.isFinite(v)) bad++;
+            peak = Math.max(peak, Math.abs(v));
+            jump = Math.max(jump, Math.abs(v - previous));
+            sum += v * v;
+            offset += v;
+            previous = v;
+          }
+        }
+        // Yarım saniyelik pencerelerde düzey: bütün, dip (<120 Hz) ve üst sesler (120-500 Hz)
+        const lowpass = (d, hz) => {
+          let x = d;
+          for (const q of [0.541, 1.307]) {
+            const a = (2 * Math.PI * hz) / rate, k = Math.sin(a) / 2 / q, c = Math.cos(a), a0 = 1 + k;
+            const y = new Float32Array(x.length);
+            let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+            for (let i = 0; i < x.length; i++) {
+              const v = (((1 - c) / 2) * (x[i] + 2 * x1 + x2) + 2 * c * y1 - (1 - k) * y2) / a0;
+              x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+            }
+            x = y;
+          }
+          return x;
+        };
+        const mono = channels[0].map((v, i) => (v + channels[1][i]) / 2);
+        const under120 = lowpass(mono, 120);
+        const under500 = lowpass(mono, 500);
+        const half = rate / 2;
+        const levels = [], dip = [], ust = [];
+        for (let s = 0; s + half <= mono.length; s += half) {
+          levels.push(channels.map((d) => { let p = 0; for (let i = s; i < s + half; i++) p += d[i] * d[i]; return db(p / half); }).join('/'));
+          let a = 0, b = 0;
+          for (let i = s; i < s + half; i++) { a += under120[i] ** 2; b += (under500[i] - under120[i]) ** 2; }
+          dip.push(db(a / half));
+          ust.push(db(b / half));
+        }
+        const n = channels[0].length * 2;
+        return {
+          peak: +peak.toFixed(3), rmsDb: db(sum / n), bad, jump: +jump.toFixed(3), offset: +(offset / n).toFixed(5),
+          busiest, left: rig.stats().voices, played: rig.stats().voicesTotal, buildMs, errors: errors.slice(0, 3), names: rig.stats().played, pending: rig.stats().pending,
+          levels: levels.join(' '), dip: dip.join(' '), ust: ust.join(' '), out,
+        };
+      }
+
+      window.__dev = { ui, audio, state, me, near, input, actions, log, place, grow, fire, measure };
+    </script>
+  </body>
+</html>

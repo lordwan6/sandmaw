@@ -1,0 +1,27 @@
+# Dependencies and builds
+node_modules/
+dist/
+
+# Blender sources and generated textures (large, may contain local paths)
+*.blend
+*.blend[0-9]*
+blender/textures/
+blender/preview/
+
+# Python
+__pycache__/
+*.pyc
+
+# Secrets and local settings
+.env
+.env.*
+*.local
+.claude/
+.vscode/
+.idea/
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini

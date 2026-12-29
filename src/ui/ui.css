@@ -1,0 +1,1207 @@
+/* Sandmaw arayüzü.
+   Yüzeyler sürücünün eşyasıdır: çivit boyalı kumaş, bronz dikiş, kemik rengi yazı.
+   Vurgu rengi (--glow) seçilen kabuktan gelir. --u: 1280x720'de 1px olan ölçü birimi. */
+
+.kk {
+  --u: clamp(0.82px, calc(0.039vw + 0.0694vh), 1.55px);
+  --civit: #27336b;
+  --civit-koyu: #141b42;
+  --kemik: #fbf3df;
+  --kemik-soluk: #c3c9ea;
+  --bronz: #dca458;
+  --firtina: #b93a1a;
+  --tuz: #ff7a5c;
+  --shell: #2f4a52;
+  --trim: #7d6a4a;
+  --belly: #b9a384;
+  --glow: #ffa53a;
+  --display: 'Sandmaw Plaka', Bahnschrift, 'Avenir Next Condensed', 'Arial Narrow', sans-serif;
+  --text: Bahnschrift, 'Avenir Next', 'Segoe UI', Roboto, 'Noto Sans', system-ui, sans-serif;
+
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--kemik);
+  font: 400 max(12px, calc(15 * var(--u))) / 1.35 var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.kk *,
+.kk *::before,
+.kk *::after {
+  box-sizing: border-box;
+}
+
+.kk :where(h1, h2, p, ol, dl, dd, fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+  font-size: inherit;
+  font-weight: inherit;
+  min-width: 0;
+}
+
+.kk [hidden] {
+  display: none;
+}
+
+.kk :where(button, input) {
+  font: inherit;
+  color: inherit;
+}
+
+.kk :is(button, input):focus-visible,
+.kk .kk-skin:has(:focus-visible) {
+  outline: 3px solid var(--kemik);
+  outline-offset: 3px;
+}
+
+.kk-soft {
+  color: var(--kemik-soluk);
+}
+
+.kk-icon {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+}
+
+.kk-icon .line {
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: square;
+}
+
+.kk-icon-tuz {
+  color: var(--tuz);
+}
+
+.kk-menu,
+.kk-game,
+.kk-death {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+.kk[data-screen='menu'] .kk-menu,
+.kk[data-screen='game'] .kk-game,
+.kk[data-screen='death'] .kk-death {
+  display: block;
+}
+
+/* ------------------------------------------------------------ menü */
+
+.kk-title {
+  position: absolute;
+  inset: 5vh 0 auto;
+  display: grid;
+  justify-items: center;
+}
+
+.kk-wordmark {
+  display: block;
+  width: min(84vw, calc(980 * var(--u)), calc((100vh - 300 * var(--u)) * 2.5));
+  overflow: visible;
+}
+
+.kk-wordmark .edge {
+  fill: var(--civit-koyu);
+  stroke: var(--civit-koyu);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.kk-wm-letter .face {
+  fill: color-mix(in oklab, var(--shell) 86%, white);
+}
+
+.kk-wm-letter .shade {
+  fill: var(--civit-koyu);
+  opacity: 0.5;
+}
+
+.kk-wm-letter .lip {
+  fill: color-mix(in oklab, var(--trim) 70%, var(--kemik));
+}
+
+.kk-wm-letter .sun {
+  fill: var(--kemik);
+  opacity: 0.75;
+}
+
+.kk-wm-fin .edge {
+  stroke-width: 4;
+}
+
+.kk-wm-fin .lit {
+  fill: color-mix(in oklab, var(--glow) 72%, white);
+}
+
+.kk-wm-fin .dim {
+  fill: var(--glow);
+}
+
+.kk-wm-dune {
+  fill: #e6a860;
+}
+
+.kk-wm-lee {
+  fill: #c17b3d;
+}
+
+.kk-wm-crest {
+  fill: none;
+  stroke: #ffdca0;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.kk-deck {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: calc(230 * var(--u)) minmax(0, calc(640 * var(--u))) calc(190 * var(--u));
+  justify-content: center;
+  align-items: end;
+  gap: calc(14 * var(--u)) calc(36 * var(--u));
+  padding: calc(50 * var(--u)) calc(32 * var(--u)) calc(20 * var(--u));
+  background: var(--civit);
+  border-radius: 50% 50% 0 0 / calc(44 * var(--u)) calc(44 * var(--u)) 0 0;
+  box-shadow: 0 calc(-5 * var(--u)) 0 var(--civit-koyu);
+  pointer-events: auto;
+}
+
+/* Kumaşın dikişi: kavisli kenarı izler. */
+.kk-deck::before {
+  content: '';
+  position: absolute;
+  inset: calc(9 * var(--u)) calc(6 * var(--u)) 0;
+  border: 0 dashed var(--bronz);
+  border-top-width: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.kk-label {
+  display: block;
+  padding: 0;
+  margin-bottom: calc(7 * var(--u));
+  color: var(--kemik-soluk);
+}
+
+.kk-name {
+  display: block;
+  width: 100%;
+  height: calc(50 * var(--u));
+  padding: 0 calc(14 * var(--u));
+  background: var(--kemik);
+  color: var(--civit-koyu);
+  border: 0;
+  border-radius: calc(5 * var(--u)) calc(16 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u));
+  font-size: max(16px, calc(20 * var(--u)));
+  user-select: text;
+}
+
+.kk-name::placeholder {
+  color: #6d7299;
+  opacity: 1;
+}
+
+.kk-skin-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: calc(8 * var(--u));
+}
+
+.kk-skin {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: calc(3 * var(--u));
+  padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(6 * var(--u));
+  border-radius: calc(8 * var(--u));
+  color: var(--kemik-soluk);
+  cursor: pointer;
+}
+
+.kk-skin-radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kk-plate {
+  width: 100%;
+  max-width: calc(96 * var(--u));
+  overflow: visible;
+  transition: transform 0.16s ease-out;
+}
+
+.kk-plate :is(.shell, .belly) {
+  stroke: var(--civit-koyu);
+  stroke-width: 1.6;
+}
+
+.kk-plate .shell {
+  fill: var(--shell);
+}
+
+.kk-plate .belly {
+  fill: var(--belly);
+}
+
+.kk-plate .lip {
+  fill: none;
+  stroke: var(--trim);
+  stroke-width: 4;
+}
+
+.kk-skin:hover {
+  color: var(--kemik);
+}
+
+.kk-skin:hover .kk-plate {
+  transform: translateY(-2px);
+}
+
+.kk-skin:has(:checked) {
+  background: var(--kemik);
+  color: var(--civit-koyu);
+}
+
+.kk-play {
+  height: calc(64 * var(--u));
+  padding: calc(4 * var(--u)) calc(26 * var(--u)) 0;
+  border: 0;
+  border-radius: calc(5 * var(--u)) calc(22 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u));
+  background: var(--glow);
+  color: var(--civit-koyu);
+  box-shadow: inset 0 calc(-6 * var(--u)) 0 color-mix(in oklab, var(--glow) 72%, black);
+  font: 400 calc(40 * var(--u)) / 1 var(--display);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.kk-play:hover {
+  background: color-mix(in oklab, var(--glow) 78%, white);
+}
+
+.kk-play:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 calc(-3 * var(--u)) 0 color-mix(in oklab, var(--glow) 72%, black);
+}
+
+.kk-controls {
+  grid-column: 1 / -1;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ------------------------------------------------------------ oyun içi */
+
+/* Sahne büyük, arayüz küçük: panolar ince birer kumaş şerittir ve değişmeyince solar. */
+/* Üst kenardan sarkan kumaş: alt kenarı kavisli. */
+.kk-cloth {
+  position: absolute;
+  top: 0;
+  padding: calc(8 * var(--u)) calc(13 * var(--u)) calc(11 * var(--u));
+  background: var(--civit);
+  border-radius: 0 0 50% 50% / 0 0 calc(9 * var(--u)) calc(9 * var(--u));
+  box-shadow: 0 calc(2.5 * var(--u)) 0 var(--civit-koyu);
+  font-size: max(12px, calc(13 * var(--u)));
+}
+
+.kk-score {
+  left: calc(20 * var(--u));
+  min-width: calc(166 * var(--u));
+}
+
+.kk-score-line,
+.kk-death-line {
+  display: flex;
+  align-items: baseline;
+  gap: calc(6 * var(--u));
+}
+
+.kk-score-value {
+  font: 400 calc(31 * var(--u)) / 1 var(--display);
+}
+
+.kk-score-facts {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(16 * var(--u));
+}
+
+.kk-eaten {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.kk-rank {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(6 * var(--u));
+  margin-left: auto;
+  padding-left: calc(14 * var(--u));
+  white-space: nowrap;
+}
+
+.kk-rank-value {
+  font: 400 calc(19 * var(--u)) / 1 var(--display);
+  color: color-mix(in oklab, var(--glow) 80%, white);
+}
+
+.kk-feed {
+  position: absolute;
+  top: calc(80 * var(--u));
+  left: calc(20 * var(--u));
+  display: grid;
+  justify-items: start;
+  gap: calc(3 * var(--u));
+  font-size: max(12px, calc(13 * var(--u)));
+}
+
+.kk-feed li {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  max-width: calc(280 * var(--u));
+  padding: calc(1.5 * var(--u)) calc(8 * var(--u));
+  background: var(--civit-koyu);
+  border-radius: calc(3 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  transition: opacity 0.35s;
+}
+
+.kk-feed li.is-leaving {
+  opacity: 0;
+}
+
+.kk-feed b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+.kk-feed .is-own {
+  color: color-mix(in oklab, var(--glow) 75%, white);
+  font-weight: 700;
+}
+
+.kk-feed .is-fallen {
+  text-decoration: line-through;
+  text-decoration-color: var(--bronz);
+  text-decoration-thickness: 2px;
+}
+
+.kk-feed .kk-icon {
+  color: var(--bronz);
+}
+
+.kk-board {
+  right: calc(20 * var(--u));
+  width: calc(186 * var(--u));
+  padding-inline: calc(6 * var(--u));
+}
+
+.kk-row {
+  display: grid;
+  grid-template-columns: 1.1em calc(9 * var(--u)) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  border-radius: calc(3 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+}
+
+.kk-row-place {
+  color: var(--kemik-soluk);
+  text-align: right;
+}
+
+.kk-row-chip {
+  height: calc(9 * var(--u));
+  background: linear-gradient(100deg, var(--shell) 0 55%, var(--glow) 55%);
+  border-radius: calc(2 * var(--u));
+  box-shadow: 0 0 0 1px var(--civit-koyu);
+}
+
+.kk-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kk-row.is-own {
+  background: var(--kemik);
+  color: var(--civit-koyu);
+  font-weight: 700;
+}
+
+.kk-row.is-own .kk-row-place {
+  color: inherit;
+}
+
+.kk-row.is-apart {
+  margin-top: calc(4 * var(--u));
+}
+
+.kk[data-screen='game'] .is-quiet:not(:hover, :focus-within) {
+  opacity: 0.35;
+}
+
+.kk-map {
+  position: absolute;
+  right: calc(20 * var(--u));
+  bottom: calc(20 * var(--u));
+  width: calc(172 * var(--u));
+  height: calc(172 * var(--u));
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 calc(2 * var(--u)) var(--bronz),
+    0 0 0 calc(4.5 * var(--u)) var(--civit-koyu);
+}
+
+/* Yakındaki dev: bulunduğu yandan çöken gölge. */
+.kk-loom {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44%;
+  opacity: 0;
+  background: radial-gradient(ellipse 100% 82% at 0% 46%, rgb(14 9 26 / 0.7), rgb(14 9 26 / 0.34) 42%, transparent 100%);
+}
+
+.kk-loom.is-right {
+  inset: 0 0 0 auto;
+  transform: scaleX(-1);
+}
+
+/* Alt kenardan yükselen kumaş: dümen zinciri, nefes ve dalış. */
+.kk-breath {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(calc(372 * var(--u)), 46vw);
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 7.6em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(9 * var(--u));
+  padding: calc(13 * var(--u)) calc(9 * var(--u)) calc(6 * var(--u)) calc(14 * var(--u));
+  font-size: max(12px, calc(13 * var(--u)));
+  background: var(--civit);
+  border-radius: 50% 50% 0 0 / calc(12 * var(--u)) calc(12 * var(--u)) 0 0;
+  box-shadow: 0 calc(-2.5 * var(--u)) 0 var(--civit-koyu);
+}
+
+.kk-chains {
+  position: absolute;
+  left: 3.2%;
+  bottom: 100%;
+  width: 93.6%;
+  margin-bottom: calc(-14 * var(--u));
+  overflow: visible;
+}
+
+/* Çekilecek yanda durur: hayvan sağa asılırsa yazı solda. */
+.kk-buck {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 15 * var(--u));
+  display: none;
+  padding: calc(3 * var(--u)) calc(12 * var(--u));
+  background: var(--firtina);
+  border-radius: calc(4 * var(--u)) calc(11 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  font-size: max(14px, calc(17 * var(--u)));
+  white-space: nowrap;
+}
+
+.kk-buck.is-on {
+  display: block;
+}
+
+.kk-buck.is-right {
+  left: auto;
+  right: 0;
+}
+
+.kk-breath-state {
+  white-space: nowrap;
+}
+
+.kk-breath-bar {
+  position: relative;
+  height: calc(10 * var(--u));
+  background: var(--civit-koyu);
+  border-radius: calc(3 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  overflow: hidden;
+}
+
+/* Üstte nefes, altta hızlanma dayanıklılığı */
+.kk-bars {
+  display: grid;
+  gap: calc(4 * var(--u));
+}
+
+.kk-stamina-bar {
+  position: relative;
+  height: calc(6 * var(--u));
+  background: var(--civit-koyu);
+  border-radius: calc(3 * var(--u));
+  overflow: hidden;
+}
+
+.kk-stamina-fill {
+  position: absolute;
+  inset: 0;
+  background: #f0a93b;
+  transform-origin: left;
+}
+
+.kk-breath.is-boosting .kk-stamina-fill {
+  background: #ffd37a;
+}
+
+.kk-breath.is-spent .kk-stamina-fill {
+  background: #ff6a45;
+}
+
+.kk-breath-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--kemik);
+  transform-origin: left;
+}
+
+.kk-breath.is-under .kk-breath-fill {
+  background: color-mix(in oklab, var(--glow) 82%, white);
+}
+
+.kk-breath-mark {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--bronz);
+}
+
+.kk-breath.is-low .kk-breath-fill {
+  background: #ff6a45;
+}
+
+.kk-breath.is-low .kk-breath-state {
+  color: #ffb39d;
+}
+
+.kk-breath.is-low.is-under {
+  background: var(--firtina);
+  box-shadow: 0 calc(-4 * var(--u)) 0 #5e1a0a;
+}
+
+.kk-breath.is-low.is-under .kk-breath-state {
+  color: var(--kemik);
+}
+
+.kk-breath.is-low.is-under .kk-breath-fill {
+  background: var(--kemik);
+}
+
+.kk-dive {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  min-width: calc(92 * var(--u));
+  min-height: max(28px, calc(28 * var(--u)));
+  padding: calc(5 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u));
+  border: 0;
+  border-radius: calc(4 * var(--u)) calc(13 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  background: var(--kemik);
+  color: var(--civit-koyu);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.kk-dive:hover {
+  background: #fff;
+}
+
+.kk-dive:active {
+  transform: translateY(1px);
+}
+
+.kk-dive-label {
+  font: 400 calc(18 * var(--u)) / 1 var(--display);
+}
+
+.kk-dive .kk-dive-key {
+  color: #555c8c;
+  font-size: max(11px, calc(12 * var(--u)));
+}
+
+.kk-dive.is-off {
+  background: #525d97;
+  color: var(--kemik-soluk);
+}
+
+.kk-dive.is-off .kk-dive-key {
+  color: var(--kemik-soluk);
+}
+
+.kk-chains path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kk-chains :is(.kk-chain-edge, .kk-chain-thin, .kk-chain-link, .kk-chain-hole) {
+  --link: #8f7a78;
+  fill: none;
+}
+
+.kk-chains .is-lit {
+  --link: var(--kemik);
+}
+
+.kk-chains .is-buck {
+  --link: #ff6a45;
+}
+
+.kk-breath.is-tense .kk-chains .is-lit {
+  --link: #fff;
+}
+
+.kk-chain-edge {
+  stroke: var(--civit-koyu);
+  stroke-width: 9.5;
+}
+
+.kk-chain-thin {
+  stroke: var(--link);
+  stroke-width: 1.8;
+}
+
+.kk-chain-link {
+  stroke: var(--link);
+  stroke-width: 5.6;
+  stroke-dasharray: 5 9;
+}
+
+.kk-chain-hole {
+  stroke: var(--civit-koyu);
+  stroke-width: 1.7;
+  stroke-dasharray: 4 10;
+}
+
+.kk-chains .kk-grip {
+  fill: var(--kemik);
+  stroke: var(--civit-koyu);
+  stroke-width: 2.4;
+}
+
+/* Üst orta: uyarı, ipucu, kısa haber. */
+.kk-top {
+  position: absolute;
+  top: calc(20 * var(--u));
+  left: 50%;
+  width: min(calc(440 * var(--u)), 94vw);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+
+.kk-hint {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u)) calc(7 * var(--u));
+  padding: calc(8 * var(--u)) calc(18 * var(--u));
+  background: var(--kemik);
+  color: var(--civit-koyu);
+  border-radius: calc(4 * var(--u)) calc(15 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  box-shadow: 0 calc(4 * var(--u)) 0 var(--civit-koyu);
+  font-size: max(14px, calc(17 * var(--u)));
+  text-align: center;
+}
+
+.kk-hint.is-on {
+  display: flex;
+}
+
+.kk-hint.is-done {
+  background: var(--glow);
+}
+
+.kk-hint kbd {
+  padding: calc(1 * var(--u)) calc(9 * var(--u));
+  background: var(--civit);
+  color: var(--kemik);
+  border-radius: calc(3 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  font: inherit;
+}
+
+.kk.is-storm .kk-hint {
+  display: none;
+}
+
+.kk-notice {
+  padding: calc(4 * var(--u)) calc(16 * var(--u));
+  background: var(--civit);
+  border-radius: calc(4 * var(--u)) calc(13 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  font-size: max(13px, calc(15 * var(--u)));
+  visibility: hidden;
+}
+
+.kk-notice.is-on {
+  visibility: visible;
+}
+
+.kk-border {
+  display: none;
+  padding: calc(5 * var(--u)) calc(16 * var(--u));
+  background: var(--firtina);
+  border-radius: calc(4 * var(--u)) calc(13 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  font-size: max(14px, calc(19 * var(--u)));
+  white-space: nowrap;
+}
+
+.kk-border.is-on {
+  display: block;
+}
+
+.kk-storm {
+  position: relative;
+  display: none;
+  grid-template-columns: calc(108 * var(--u)) auto;
+  align-items: center;
+  gap: calc(16 * var(--u));
+  padding: calc(12 * var(--u)) calc(22 * var(--u)) calc(18 * var(--u));
+  background: var(--firtina);
+  border-radius: calc(6 * var(--u)) calc(22 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
+  box-shadow: 0 calc(4 * var(--u)) 0 #5e1a0a;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.kk.is-storm .kk-storm {
+  display: grid;
+}
+
+.kk-storm-time {
+  font: 400 calc(60 * var(--u)) / 0.95 var(--display);
+}
+
+.kk-storm-text strong {
+  display: block;
+  font-weight: 400;
+}
+
+.kk-storm-way {
+  font-size: max(18px, calc(24 * var(--u)));
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.kk-storm-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(7 * var(--u));
+  background: var(--kemik);
+  transform-origin: left;
+}
+
+.kk-storm-edge {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse 62% 62% at 50% 50%, transparent 40%, rgb(168 78 30 / 0.55) 78%, rgb(110 40 14 / 0.94) 108%);
+  overflow: hidden;
+  transition: opacity 0.18s;
+}
+
+.kk-storm-streaks {
+  position: absolute;
+  inset: -30% -60%;
+  display: none;
+  background:
+    repeating-linear-gradient(97deg, transparent 0 46px, rgb(255 214 150 / 0.2) 52px 55px, transparent 66px 118px),
+    repeating-linear-gradient(101deg, transparent 0 82px, rgb(80 26 8 / 0.24) 96px 104px, transparent 128px 214px);
+  mask: radial-gradient(ellipse 34% 40% at 50% 50%, transparent 55%, black 100%);
+}
+
+.kk.is-storm .kk-storm-streaks {
+  display: block;
+}
+
+/* C basılıyken panolar kenarlardan dışarı çekilir (saydamlaşan yazı yok);
+   harita, ince nefes çubuğu ve yalnızca fırtına geri sayımı kalır. */
+.kk.is-far :is(.kk-cloth, .kk-feed, .kk-corner) {
+  visibility: hidden;
+}
+
+.kk.is-far .kk-cloth {
+  translate: 0 -112%;
+}
+
+.kk.is-far .kk-feed {
+  translate: -115% 0;
+}
+
+.kk.is-far .kk-corner {
+  translate: 0 220%;
+}
+
+.kk.is-far :is(.kk-hint, .kk-border, .kk-notice, .kk-chains, .kk-buck, .kk-breath-state, .kk-dive) {
+  display: none;
+}
+
+.kk.is-far .kk-breath {
+  bottom: calc(24 * var(--u));
+  width: calc(250 * var(--u));
+  grid-template-columns: minmax(0, 1fr);
+  padding: calc(5 * var(--u));
+  background: var(--civit-koyu);
+  border-radius: calc(4 * var(--u)) calc(11 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  box-shadow: none;
+}
+
+.kk.is-far .kk-breath-bar {
+  height: calc(9 * var(--u));
+  background: #3a4583;
+}
+
+.kk.is-far .kk-breath.is-low.is-under {
+  background: var(--firtina);
+}
+
+/* ------------------------------------------------------------ ölüm ekranı */
+
+.kk-death-slab {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(100%, calc(560 * var(--u)));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: calc(28 * var(--u)) calc(84 * var(--u)) calc(28 * var(--u)) calc(56 * var(--u));
+  background: var(--civit);
+  border-radius: 0 calc(56 * var(--u)) calc(56 * var(--u)) 0 / 0 50% 50% 0;
+  box-shadow: calc(6 * var(--u)) 0 0 var(--civit-koyu);
+  pointer-events: auto;
+}
+
+.kk-death-slab::before {
+  content: '';
+  position: absolute;
+  inset: calc(6 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u)) 0;
+  border: 0 dashed var(--bronz);
+  border-right-width: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.kk-death-title {
+  font: 400 calc(74 * var(--u)) / 0.95 var(--display);
+}
+
+.kk-death-reason {
+  margin-top: calc(10 * var(--u));
+  max-width: 34ch;
+  font-size: max(15px, calc(19 * var(--u)));
+  overflow-wrap: anywhere;
+}
+
+.kk-death-line {
+  margin-top: calc(34 * var(--u));
+}
+
+.kk-death-score {
+  font: 400 calc(60 * var(--u)) / 1 var(--display);
+  color: color-mix(in oklab, var(--glow) 80%, white);
+}
+
+.kk-facts {
+  width: 100%;
+  margin-top: calc(10 * var(--u));
+}
+
+.kk-facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: calc(5 * var(--u)) 0;
+}
+
+.kk-facts dt {
+  color: var(--kemik-soluk);
+}
+
+.kk-facts dd {
+  font-size: max(16px, calc(20 * var(--u)));
+}
+
+.kk-death-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(12 * var(--u)) calc(22 * var(--u));
+  margin-top: calc(30 * var(--u));
+}
+
+.kk-death-actions .kk-play {
+  font-size: calc(32 * var(--u));
+}
+
+.kk-quiet {
+  padding: calc(8 * var(--u)) calc(4 * var(--u));
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--bronz);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
+  cursor: pointer;
+}
+
+.kk-quiet:hover {
+  text-decoration-color: var(--kemik);
+}
+
+/* ------------------------------------------------------------ köşe: ses ve FPS */
+
+.kk-corner {
+  position: absolute;
+  left: calc(20 * var(--u));
+  bottom: calc(20 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+
+.kk-mute {
+  display: grid;
+  place-items: center;
+  width: max(30px, calc(32 * var(--u)));
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: calc(4 * var(--u)) calc(13 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  background: var(--civit);
+  box-shadow: 0 calc(3 * var(--u)) 0 var(--civit-koyu);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.kk-mute:hover {
+  background: #35438a;
+}
+
+.kk-mute .kk-icon {
+  width: calc(17 * var(--u));
+  height: calc(17 * var(--u));
+}
+
+/* Ses düzeyi: yalnızca menüde ve ölüm ekranında, ses düğmesinin yanında */
+.kk-volume {
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+  height: max(30px, calc(32 * var(--u)));
+  padding: 0 calc(12 * var(--u));
+  border-radius: calc(4 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)) calc(13 * var(--u));
+  background: var(--civit);
+  box-shadow: 0 calc(3 * var(--u)) 0 var(--civit-koyu);
+  pointer-events: auto;
+}
+
+.kk[data-screen='game'] .kk-volume {
+  display: none;
+}
+
+.kk-volume input {
+  width: calc(120 * var(--u));
+  margin: 0;
+  accent-color: var(--bronz);
+  cursor: pointer;
+}
+
+.kk-volume output {
+  min-width: 3ch;
+  text-align: right;
+}
+
+.kk-volume.is-muted output {
+  opacity: 0.55;
+}
+
+.kk-fps {
+  padding: 0 calc(7 * var(--u));
+  background: var(--civit-koyu);
+  border-radius: calc(3 * var(--u));
+  font-size: max(11px, calc(12 * var(--u)));
+}
+
+.kk-fps:empty {
+  display: none;
+}
+
+/* Menüde ve ölüm ekranında alt sol köşe doludur; ses düğmesi sağ üste geçer. */
+.kk:not([data-screen='game']) .kk-corner {
+  inset: calc(20 * var(--u)) calc(24 * var(--u)) auto auto;
+  flex-direction: row-reverse;
+}
+
+/* ------------------------------------------------------------ hareket */
+
+@media (prefers-reduced-motion: no-preference) {
+  .kk[data-screen='game'] :is(.kk-cloth, .kk-feed, .kk-corner) {
+    transition: translate 0.2s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.2s;
+  }
+
+  .kk[data-screen='game'] .is-quiet {
+    transition: translate 0.2s cubic-bezier(0.3, 0, 0.2, 1), opacity 1.6s;
+  }
+
+  .kk[data-screen='game'].is-far :is(.kk-cloth, .kk-feed, .kk-corner) {
+    transition: translate 0.2s cubic-bezier(0.4, 0, 0.8, 0.4), visibility 0s 0.2s;
+  }
+
+  .kk[data-screen='menu'] .kk-wm-letter {
+    animation: kk-surface 0.75s cubic-bezier(0.16, 0.9, 0.3, 1) calc(0.1s + var(--i) * 55ms) backwards;
+  }
+
+  .kk[data-screen='menu'] .kk-wm-fin {
+    animation: kk-surface 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) calc(0.62s + var(--i) * 28ms) backwards;
+  }
+
+  .kk[data-screen='death'] .kk-death-slab {
+    animation: kk-slab 0.34s cubic-bezier(0.16, 0.9, 0.3, 1);
+  }
+
+  .kk.is-storm .kk-storm-streaks {
+    animation: kk-streaks 0.9s linear infinite;
+  }
+}
+
+@keyframes kk-surface {
+  from {
+    transform: translateY(130px);
+  }
+}
+
+@keyframes kk-slab {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes kk-streaks {
+  to {
+    transform: translate3d(236px, 30px, 0);
+  }
+}
+
+/* ------------------------------------------------------------ dar pencere */
+
+@media (max-width: 920px) {
+  .kk-deck {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: calc(14 * var(--u)) calc(18 * var(--u));
+    padding-inline: calc(24 * var(--u));
+  }
+
+  .kk-skins {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .kk-play {
+    height: calc(54 * var(--u));
+  }
+
+  .kk-wordmark {
+    width: min(90vw, calc((100vh - 330 * var(--u)) * 2.5));
+  }
+
+  .kk-score {
+    left: calc(12 * var(--u));
+  }
+
+  .kk-feed {
+    left: calc(12 * var(--u));
+  }
+
+  .kk-board {
+    right: calc(12 * var(--u));
+  }
+
+  .kk-map {
+    right: calc(16 * var(--u));
+    bottom: calc(18 * var(--u));
+    width: calc(150 * var(--u));
+    height: calc(150 * var(--u));
+  }
+
+  .kk-corner {
+    left: calc(12 * var(--u));
+    bottom: calc(18 * var(--u));
+  }
+
+  .kk-breath {
+    width: min(calc(340 * var(--u)), 48vw);
+    gap: calc(8 * var(--u));
+    padding-inline: calc(12 * var(--u)) calc(9 * var(--u));
+  }
+
+  .kk-dive {
+    min-width: calc(54 * var(--u));
+  }
+
+  .kk-dive-key {
+    display: none;
+  }
+}
+
+/* Uyarı iki kumaşın arasına sığmıyorsa altlarına iner. */
+@media (max-width: 820px) {
+  .kk-top {
+    top: calc(150 * var(--u));
+  }
+}
+
+@media (max-width: 520px) {
+  .kk-skin-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .kk-board .kk-row:nth-child(n + 4):not(.is-own) {
+    display: none;
+  }
+
+  .kk-board {
+    width: calc(160 * var(--u));
+  }
+
+  .kk-breath {
+    width: calc(100% - 24 * var(--u));
+  }
+
+  .kk-map,
+  .kk-corner {
+    bottom: calc(84 * var(--u));
+  }
+
+  .kk-death-slab {
+    padding-inline: calc(28 * var(--u)) calc(60 * var(--u));
+  }
+}
