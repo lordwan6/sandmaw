@@ -5,7 +5,7 @@
 A single-player 3D arena game for the browser. You are a small human standing on the back of a mountain-sized creature that never stops moving.
 You steer it by pulling its shell plates with chains, dive under the dunes, follow red mineral veins to grow, and make rivals crash into your body.
 
-The game interface is in Turkish.
+The interface is available in English and Turkish. It follows your browser language, and you can switch in the menu.
 
 ## Screens
 
@@ -87,6 +87,6 @@ Code comments are in Turkish.
 
 ## Privacy
 
-The game has no accounts, no server and no analytics. Your name, shell and sound settings stay in your browser's local storage.
+The game has no accounts, no server and no analytics. Your name, shell, language and sound settings stay in your browser's local storage.
 
 Built with [Three.js](https://threejs.org), [Vite](https://vite.dev) and [Blender](https://www.blender.org).

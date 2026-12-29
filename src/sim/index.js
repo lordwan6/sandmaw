@@ -12,7 +12,7 @@ import { Temper } from './temper.js';
 const NO_EVENTS = Object.freeze([]);
 const TAU = Math.PI * 2;
 
-export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius, botCount = 7 } = {}) {
+export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius, botCount = 7, names = BOT_NAMES } = {}) {
   if (typeof heightAt !== 'function') throw new TypeError('createSim: heightAt(x, z) gerekli');
   const rng = makeRng(seed);
   const bots = Math.min(botCount, CREATURE.maxCreatures - 1);
@@ -102,14 +102,14 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
   }
 
   function freeName() {
-    const start = Math.floor(rng() * BOT_NAMES.length);
-    for (let i = 0; i < BOT_NAMES.length; i++) {
-      const name = BOT_NAMES[(start + i) % BOT_NAMES.length];
+    const start = Math.floor(rng() * names.length);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[(start + i) % names.length];
       let used = false;
       for (const b of bodies) if (b.c.alive && b.c.name === name) used = true;
       if (!used) return name;
     }
-    return BOT_NAMES[start];
+    return names[start];
   }
 
   function spawnBot(slot, range) {

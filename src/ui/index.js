@@ -2,6 +2,7 @@
 // DOM yalnızca değer değişince yazılır; adlar her zaman textContent ile basılır.
 import './ui.css';
 import { BOOST, DIVE, SKINS } from '../config.js';
+import { lang, switchLang, t } from '../i18n.js';
 import { installDisplayFont } from './font.js';
 import { getVolume, setVolume } from '../audio/volume.js';
 import { applySkin, createPlate, createWordmark, icon } from './emblem.js';
@@ -10,7 +11,7 @@ import { createHints } from './hints.js';
 import { createMinimap } from './minimap.js';
 
 const NAME_LIMIT = 16;
-const DEFAULT_NAME = 'Çapacı';
+const DEFAULT_NAME = t('Çapacı');
 const STORM_LIMIT = 4; // s, arena dışında dayanma süresi
 const BOARD_SIZE = 5;
 const FEED_LIMIT = 3;
@@ -22,11 +23,11 @@ const STORE = { name: 'sandmaw.ad', skin: 'sandmaw.kabuk', muted: 'sandmaw.sessi
 
 // ---------------------------------------------------------------- yardımcılar
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const whole = (v) => String(Math.max(0, Math.round(v || 0))).replace(/\B(?=(\d{3})+$)/g, '.');
-const decimal = (v) => Math.max(0, v || 0).toFixed(1).replace('.', ',');
+const whole = (v) => String(Math.max(0, Math.round(v || 0))).replace(/\B(?=(\d{3})+$)/g, lang === 'en' ? ',' : '.');
+const decimal = (v) => Math.max(0, v || 0).toFixed(1).replace('.', lang === 'en' ? '.' : ',');
 const duration = (seconds) => {
   const s = Math.max(0, Math.round(seconds || 0));
-  return s < 60 ? `${s} sn` : `${Math.floor(s / 60)} dk ${s % 60} sn`;
+  return s < 60 ? t('{0} sn', s) : t('{0} dk {1} sn', Math.floor(s / 60), s % 60);
 };
 const cleanName = (value) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT);
 
@@ -107,15 +108,15 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     value: cleanName(recall(STORE.name)),
   });
   nameInput.setAttribute('enterkeyhint', 'go');
-  const nameLabel = el('label', 'kk-label', 'Adın');
+  const nameLabel = el('label', 'kk-label', t('Adın'));
   nameLabel.htmlFor = 'kk-name';
 
-  const skins = el('fieldset', 'kk-skins', el('legend', 'kk-label', 'Kabuğun'));
+  const skins = el('fieldset', 'kk-skins', el('legend', 'kk-label', t('Kabuğun')));
   const skinRow = el('div', 'kk-skin-row');
   const radios = SKINS.map((entry, index) => {
     const radio = el('input', 'kk-skin-radio');
     Object.assign(radio, { type: 'radio', name: 'kk-skin', value: String(index), checked: index === skin });
-    const option = el('label', 'kk-skin', radio, createPlate(), el('span', 'kk-skin-name', entry.name));
+    const option = el('label', 'kk-skin', radio, createPlate(), el('span', 'kk-skin-name', t(entry.name)));
     applySkin(option, entry);
     radio.addEventListener('change', () => chooseSkin(index));
     skinRow.append(option);
@@ -123,7 +124,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   });
   skins.append(skinRow);
 
-  const playButton = el('button', 'kk-play', 'Sür');
+  const playButton = el('button', 'kk-play', t('Sür'));
   playButton.type = 'submit';
   const form = el(
     'form',
@@ -131,10 +132,10 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     el('div', 'kk-deck-name', nameLabel, nameInput),
     skins,
     playButton,
-    el('p', 'kk-controls', 'A / D, ok tuşları ya da fare: yön. Boşluk: dal / çık. Shift ya da farenin sol tuşu: hızlan. E: böğür. C basılı: uzaktan bak. Solucan asla durmaz.'),
+    el('p', 'kk-controls', t('A / D, ok tuşları ya da fare: yön. Boşluk: dal / çık. Shift ya da farenin sol tuşu: hızlan. E: böğür. C basılı: uzaktan bak. Solucan asla durmaz.')),
   );
   const menu = el('section', 'kk-menu', el('h1', 'kk-title', createWordmark()), form);
-  menu.setAttribute('aria-label', 'Ana menü');
+  menu.setAttribute('aria-label', t('Ana menü'));
 
   // ---- oyun göstergeleri
   const scoreNode = el('strong', 'kk-score-value', '0');
@@ -145,8 +146,8 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   const score = el(
     'section',
     'kk-cloth kk-score',
-    el('div', 'kk-score-line', scoreNode, el('span', 'kk-soft', 'puan'), el('span', 'kk-rank', el('span', 'kk-soft', 'Sıra'), rankNode)),
-    el('div', 'kk-score-facts', el('span', 'kk-eaten', saltIcon, eatenNode, el('span', '', 'kızıltuz')), lengthNode),
+    el('div', 'kk-score-line', scoreNode, el('span', 'kk-soft', t('puan')), el('span', 'kk-rank', el('span', 'kk-soft', t('Sıra')), rankNode)),
+    el('div', 'kk-score-facts', el('span', 'kk-eaten', saltIcon, eatenNode, el('span', '', t('kızıltuz'))), lengthNode),
   );
   const feed = el('ol', 'kk-feed');
 
@@ -169,7 +170,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     };
   });
   const board = el('section', 'kk-cloth kk-board', el('ol', 'kk-rows', ...boardRows.map((r) => r.row)));
-  board.setAttribute('aria-label', 'En büyükler');
+  board.setAttribute('aria-label', t('En büyükler'));
 
   const map = createMinimap();
   const chains = createChains();
@@ -183,20 +184,20 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   breathMark.style.left = `${DIVE.minBreath * 100}%`;
   const breathBar = el('div', 'kk-breath-bar', breathFill, breathMark);
   breathBar.setAttribute('role', 'meter');
-  breathBar.setAttribute('aria-label', 'Nefes');
+  breathBar.setAttribute('aria-label', t('Nefes'));
   breathBar.setAttribute('aria-valuemin', '0');
   breathBar.setAttribute('aria-valuemax', '100');
-  const diveLabel = el('span', 'kk-dive-label', 'Dal');
+  const diveLabel = el('span', 'kk-dive-label', t('Dal'));
   const staminaFill = el('i', 'kk-stamina-fill');
   const staminaMark = el('i', 'kk-breath-mark');
   staminaMark.style.left = `${BOOST.minStamina * 100}%`;
   const staminaBar = el('div', 'kk-stamina-bar', staminaFill, staminaMark);
   staminaBar.setAttribute('role', 'meter');
-  staminaBar.setAttribute('aria-label', 'Dayanıklılık');
+  staminaBar.setAttribute('aria-label', t('Dayanıklılık'));
   staminaBar.setAttribute('aria-valuemin', '0');
   staminaBar.setAttribute('aria-valuemax', '100');
   const bars = el('div', 'kk-bars', breathBar, staminaBar);
-  const diveButton = el('button', 'kk-dive', diveLabel, el('span', 'kk-dive-key', 'Boşluk'));
+  const diveButton = el('button', 'kk-dive', diveLabel, el('span', 'kk-dive-key', t('Boşluk')));
   diveButton.type = 'button';
   const buckLabel = el('p', 'kk-buck');
   buckLabel.setAttribute('role', 'status');
@@ -209,7 +210,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     'div',
     'kk-storm',
     stormTime,
-    el('div', 'kk-storm-text', el('strong', '', 'Fırtınanın içindesin'), stormWay),
+    el('div', 'kk-storm-text', el('strong', '', t('Fırtınanın içindesin')), stormWay),
     stormBar,
   );
   const border = el('p', 'kk-border');
@@ -221,7 +222,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   const loomLeft = el('i', 'kk-loom');
   const loomRight = el('i', 'kk-loom is-right');
   const game = el('section', 'kk-game', loomLeft, loomRight, stormEdge, score, feed, board, top, breath, map.element);
-  game.setAttribute('aria-label', 'Oyun göstergeleri');
+  game.setAttribute('aria-label', t('Oyun göstergeleri'));
 
   // ---- ölüm ekranı
   const deathTitle = el('h2', 'kk-death-title');
@@ -231,11 +232,11 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     const value = el('dd');
     return { value, node: el('div', '', el('dt', '', label), value) };
   };
-  const deathRank = fact('Sıra');
-  const deathKills = fact('Kırdığın solucan');
-  const deathTime = fact('Süre');
-  const againButton = el('button', 'kk-play', 'Yeniden sür');
-  const menuButton = el('button', 'kk-quiet', 'Menüye dön');
+  const deathRank = fact(t('Sıra'));
+  const deathKills = fact(t('Kırdığın solucan'));
+  const deathTime = fact(t('Süre'));
+  const againButton = el('button', 'kk-play', t('Yeniden sür'));
+  const menuButton = el('button', 'kk-quiet', t('Menüye dön'));
   againButton.type = menuButton.type = 'button';
   const death = el(
     'section',
@@ -245,12 +246,12 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
       'kk-death-slab',
       deathTitle,
       deathReason,
-      el('p', 'kk-death-line', deathScore, el('span', 'kk-soft', 'puan')),
+      el('p', 'kk-death-line', deathScore, el('span', 'kk-soft', t('puan'))),
       el('dl', 'kk-facts', deathRank.node, deathKills.node, deathTime.node),
       el('div', 'kk-death-actions', againButton, menuButton),
     ),
   );
-  death.setAttribute('aria-label', 'Sonuç');
+  death.setAttribute('aria-label', t('Sonuç'));
 
   // ---- ses ve FPS
   const muteButton = el('button', 'kk-mute');
@@ -260,10 +261,18 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   Object.assign(volumeInput, { type: 'range', id: 'kk-volume', min: '0', max: '100', step: '5', value: String(getVolume()) });
   const volumeText = el('output', '', String(getVolume()));
   volumeText.setAttribute('for', 'kk-volume');
-  const volumeLabel = el('label', '', 'Ses');
+  const volumeLabel = el('label', '', t('Ses'));
   volumeLabel.htmlFor = 'kk-volume';
   const volumeBox = el('div', 'kk-volume', volumeLabel, volumeInput, volumeText);
-  const corner = el('div', 'kk-corner', muteButton, volumeBox, fpsNode);
+  // Düğmenin yazısı geçilecek dilin kendi adıdır
+  const langButton = el('button', 'kk-lang', lang === 'en' ? 'Türkçe' : 'English');
+  langButton.type = 'button';
+  langButton.lang = lang === 'en' ? 'tr' : 'en';
+  langButton.addEventListener('click', () => {
+    remember(STORE.name, cleanName(nameInput.value));
+    switchLang();
+  });
+  const corner = el('div', 'kk-corner', muteButton, volumeBox, langButton, fpsNode);
 
   const ui = el('div', 'kk', game, menu, death, corner);
   host.append(ui);
@@ -332,8 +341,8 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     volumeBox.classList.toggle('is-muted', value);
     muteButton.replaceChildren(icon(value ? 'muted' : 'sound'));
     muteButton.setAttribute('aria-pressed', String(value));
-    muteButton.setAttribute('aria-label', value ? 'Sesi aç' : 'Sesi kapat');
-    muteButton.title = value ? 'Sesi aç (M)' : 'Sesi kapat (M)';
+    muteButton.setAttribute('aria-label', value ? t('Sesi aç') : t('Sesi kapat'));
+    muteButton.title = value ? `${t('Sesi aç')} (M)` : `${t('Sesi kapat')} (M)`;
     remember(STORE.muted, value ? '1' : '0');
     if (notify) onMute?.(value);
   }
@@ -361,7 +370,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   function pushFeed(event) {
     const byStorm = event.reason === 'storm' || !event.killerName;
     const victim = el('b', event.id === playerId ? 'is-fallen is-own' : 'is-fallen');
-    victim.textContent = event.name || 'Adsız';
+    victim.textContent = event.name || t('Adsız');
     const item = el('li', '');
     if (!byStorm) {
       const killer = el('b', event.killerId === playerId ? 'is-own' : '');
@@ -371,7 +380,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     const mark = icon(byStorm ? 'storm' : 'crack');
     mark.removeAttribute('aria-hidden');
     mark.setAttribute('role', 'img');
-    mark.setAttribute('aria-label', byStorm ? 'Fırtına aldı:' : 'kırdı:');
+    mark.setAttribute('aria-label', byStorm ? t('Fırtına aldı:') : t('kırdı:'));
     item.append(mark, victim);
     feed.append(item);
     feedItems.push({ item, left: FEED_SECONDS });
@@ -422,7 +431,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
       if (!c) continue;
       order += `${c.id},`;
       slot.place(String(at + 1));
-      slot.name(c.name || 'Adsız');
+      slot.name(c.name || t('Adsız'));
       slot.points(whole(c.score));
       slot.own(c.id === playerId);
       slot.apart(extra && own > BOARD_SIZE);
@@ -460,7 +469,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     set.tense(strain > 0.3);
     set.buckOn(bucking !== 0);
     if (!bucking) return;
-    set.buck(bucking > 0 ? 'Direniyor: sola çek' : 'Direniyor: sağa çek');
+    set.buck(bucking > 0 ? t('Direniyor: sola çek') : t('Direniyor: sağa çek'));
     set.buckRight(bucking < 0);
   }
 
@@ -513,7 +522,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
       set.stormTime(decimal(STORM_LIMIT - player.outsideTime));
       const wrapped = Math.atan2(-player.z, -player.x) - player.heading;
       const bearing = Math.atan2(Math.sin(wrapped), Math.cos(wrapped));
-      set.stormWay(Math.abs(bearing) < 0.35 ? 'Düz git, çıkıyorsun' : bearing > 0 ? 'Sağa çek!' : 'Sola çek!');
+      set.stormWay(Math.abs(bearing) < 0.35 ? t('Düz git, çıkıyorsun') : bearing > 0 ? t('Sağa çek!') : t('Sola çek!'));
       return;
     }
     const distance = Math.hypot(player.x, player.z);
@@ -521,7 +530,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     const outward = player.x * Math.cos(player.heading) + player.z * Math.sin(player.heading) > 0;
     const near = left < 110 && outward;
     set.borderOn(near);
-    if (near) set.border(`Fırtınaya ${Math.max(5, Math.ceil(left / 5) * 5)} m`);
+    if (near) set.border(t('Fırtınaya {0} m', Math.max(5, Math.ceil(left / 5) * 5)));
   }
 
   function refreshStamina(player) {
@@ -549,13 +558,13 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     const under = depth > 0.5;
     const diving = !!player.diving;
     const low = amount < DIVE.minBreath;
-    if (diving && low) set.breathState('Nefesin bitiyor');
-    else if (diving) set.breathState(depth > 0.85 ? 'Kum altında' : 'Dalıyor');
-    else if (depth > 0.15) set.breathState('Çıkıyor');
-    else set.breathState(low ? 'Nefes topluyor' : 'Yüzeyde');
+    if (diving && low) set.breathState(t('Nefesin bitiyor'));
+    else if (diving) set.breathState(depth > 0.85 ? t('Kum altında') : t('Dalıyor'));
+    else if (depth > 0.15) set.breathState(t('Çıkıyor'));
+    else set.breathState(low ? t('Nefes topluyor') : t('Yüzeyde'));
     set.breathLow(low);
     set.breathUnder(under);
-    set.diveLabel(diving ? 'Çık' : 'Dal');
+    set.diveLabel(diving ? t('Çık') : t('Dal'));
     set.diveOff(!diving && low);
   }
 
@@ -644,11 +653,11 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
 
     showDeath({ score: points = 0, rank = 0, kills = 0, seconds = 0, killerName = '', reason = 'body' } = {}) {
       const byStorm = reason === 'storm';
-      deathTitle.textContent = byStorm ? 'Fırtına yuttu' : 'Kırıldın';
-      if (byStorm) deathReason.textContent = 'Arenanın dışında 4 saniyeden uzun kaldın.';
-      else if (!killerName) deathReason.textContent = 'Bir solucana çarptın.';
-      else if (reason === 'head') deathReason.textContent = `${killerName} ile kafa kafaya çarpıştın.`;
-      else deathReason.textContent = `${killerName} adlı solucanın gövdesine çarptın.`;
+      deathTitle.textContent = byStorm ? t('Fırtına yuttu') : t('Kırıldın');
+      if (byStorm) deathReason.textContent = t('Arenanın dışında 4 saniyeden uzun kaldın.');
+      else if (!killerName) deathReason.textContent = t('Bir solucana çarptın.');
+      else if (reason === 'head') deathReason.textContent = t('{0} ile kafa kafaya çarpıştın.', killerName);
+      else deathReason.textContent = t('{0} adlı solucanın gövdesine çarptın.', killerName);
       deathScore.textContent = whole(points);
       deathRank.value.textContent = rank > 0 ? (crowd >= rank ? `${rank} / ${crowd}` : `${rank}.`) : '-';
       deathKills.value.textContent = whole(kills);
@@ -739,12 +748,12 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
         }
       } else if (event.type === 'death') {
         pushFeed(event);
-        if (event.killerId === playerId && playerId >= 0 && event.id !== playerId) say(`${event.name || 'Adsız'} kırıldı`, 1.8);
+        if (event.killerId === playerId && playerId >= 0 && event.id !== playerId) say(t('{0} kırıldı', event.name || t('Adsız')), 1.8);
       } else if (event.type === 'slam' && event.id === playerId) {
         const strength = clamp(event.strength || 0, 0, 1);
         const time = airTime || lastAirTime;
         lastAirTime = 0;
-        if (time > 1) say(`${decimal(time)} sn havada kaldın`, 1.5);
+        if (time > 1) say(t('{0} sn havada kaldın', decimal(time)), 1.5);
         if (!calm?.matches && strength > 0.1) {
           const drop = `0 ${(2 + 9 * strength).toFixed(1)}px`;
           breath.animate?.([{ translate: '0 0' }, { translate: drop, offset: 0.2 }, { translate: '0 0' }], { duration: 620, easing: 'ease-out' });

@@ -1011,6 +1011,28 @@
   height: calc(17 * var(--u));
 }
 
+/* Dil: yalnızca menüde ve ölüm ekranında */
+.kk-lang {
+  height: max(30px, calc(32 * var(--u)));
+  padding: 0 calc(12 * var(--u));
+  border: 0;
+  border-radius: calc(4 * var(--u)) calc(13 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  background: var(--civit);
+  box-shadow: 0 calc(3 * var(--u)) 0 var(--civit-koyu);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.kk-lang:hover {
+  background: #35438a;
+}
+
+.kk[data-screen='game'] .kk-lang {
+  display: none;
+}
+
 /* Ses düzeyi: yalnızca menüde ve ölüm ekranında, ses düğmesinin yanında */
 .kk-volume {
   display: flex;

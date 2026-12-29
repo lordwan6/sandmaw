@@ -1,5 +1,7 @@
 // İlk 20 saniyenin ipuçları: en çok üç kısa cümle, teker teker. Ayrıca ilk inatta bir kez, tek cümle.
 // Oyuncu işi yapınca ipucu hemen kalkar ve bir daha gösterilmez.
+import { t } from '../i18n.js';
+
 const START = 0.7; // s, sürüş başlayınca ilk ipucuna kadar
 const GAP = 0.45; // s, iki ipucu arası
 const STAY = 7; // s, yapılmasa da en çok bu kadar kalır
@@ -43,7 +45,7 @@ export function createHints({ recall, remember, storeKey }) {
     element.replaceChildren(
       ...parts.map((part) => {
         const node = document.createElement(Array.isArray(part) ? 'kbd' : 'span');
-        node.textContent = Array.isArray(part) ? part[0] : part;
+        node.textContent = t(Array.isArray(part) ? part[0] : part);
         return node;
       }),
     );

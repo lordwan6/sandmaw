@@ -1,5 +1,7 @@
 // "Plaka" harflerinden çalışma anında küçük bir TrueType yazı tipi kurar ve belgeye ekler.
 // Ağ isteği yoktur; başarısız olursa CSS'teki sistem yazı tipine düşülür.
+import { lang } from '../i18n.js';
+
 import { GLYPHS } from './glyphs.js';
 
 export const DISPLAY_FAMILY = 'Sandmaw Plaka';
@@ -68,6 +70,7 @@ function buildTables() {
     const lower = char.toLocaleLowerCase('tr-TR');
     if (lower.length === 1 && lower !== char) codes.set(lower.codePointAt(0), gid);
   }
+  if (lang === 'en') codes.set(105, codes.get(73)); // İngilizcede küçük i noktasız I ile çizilir
   codes.set(0x2019, codes.get(39));
 
   let maxPoints = 0;

@@ -9,10 +9,13 @@ import { createUI } from './ui/index.js';
 import { createAudio } from './audio/index.js';
 import { createChaseCamera } from './camera.js';
 import { createInput } from './input.js';
+import { BOT_NAMES_EN, lang, t } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('sahne');
 const loading = document.getElementById('yukleme');
+document.documentElement.lang = lang;
+loading.textContent = t('Kumlar seriliyor…');
 
 async function start() {
   const renderer = new THREE.WebGLRenderer({
@@ -30,7 +33,7 @@ async function start() {
     e.preventDefault();
     renderer.setAnimationLoop(null);
     const note = document.createElement('button');
-    note.textContent = 'Ekran kartı bağlantısı koptu. Yeniden başlatmak için tıkla.';
+    note.textContent = t('Ekran kartı bağlantısı koptu. Yeniden başlatmak için tıkla.');
     note.style.cssText =
       'position:fixed;inset:0;border:0;background:#c99a62;color:#2b1a10;font:600 18px/1.5 system-ui;cursor:pointer;z-index:99';
     note.onclick = () => location.reload();
@@ -54,6 +57,7 @@ async function start() {
     seed: params.has('tohum') ? Number(params.get('tohum')) : (Math.random() * 1e9) | 0,
     heightAt,
     arenaRadius: WORLD.arenaRadius,
+    names: lang === 'en' ? BOT_NAMES_EN : undefined,
   });
   const creatures = await createCreatureView({
     scene,
@@ -319,5 +323,5 @@ async function start() {
 
 start().catch((err) => {
   console.error(err);
-  loading.textContent = 'Oyun açılamadı: ' + (err?.message ?? err);
+  loading.textContent = t('Oyun açılamadı: {0}', err?.message ?? err);
 });
