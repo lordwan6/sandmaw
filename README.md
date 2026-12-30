@@ -17,7 +17,7 @@ The interface is available in English and Turkish. It follows your browser langu
       <sub>Turn one way and the plate on the other side lifts.</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <img src="docs/images/far-view.jpg" width="100%" alt="Far view: the whole segmented creature curving across the dunes between red veins."><br>
+      <img src="docs/images/far-view.jpg" width="100%" alt="Far view: the whole creature curves across the dunes while a red-shelled rival passes nearby."><br>
       <b>Far view</b><br>
       <sub>Hold C to see the whole animal.</sub>
     </td>
