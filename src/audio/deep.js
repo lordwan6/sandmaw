@@ -1,4 +1,4 @@
-// Dev gövdelerin tek atımlık sesleri: çakılma, sarsıntı kuyruğu, kum sağanağı, zincir,
+// Dev gövdelerin tek atımlık sesleri: çakılma, sarsıntı kuyruğu, kum sağanağı,
 // çağrı, homurtu, ufuktaki adımlar ve kuru gök gürültüsü.
 import { LOW, TAU, bar, contour, createSvf, finish, grain, ring } from './dsp.js';
 
@@ -109,19 +109,6 @@ export const DEEP = {
         d[i] += veil.step(rnd() * 2 - 1, 1500 - 160 * s, 1).band * 0.3 * fall;
       }
       return finish(d, rate, 0.75, 0.8);
-    },
-  },
-  // Sarsıntıyla savrulan iri zincirler
-  rattle: {
-    seconds: 2.6,
-    variants: 3,
-    fill(d, rate, rnd) {
-      for (let t = 0.004; t < 2; ) {
-        const amp = Math.exp(-t * 1.7) * (0.3 + 0.7 * rnd());
-        ring(d, rate, t, bar(360 + rnd() * 520, amp, 0.035 + rnd() * 0.05, 0.9));
-        t += (0.016 + 0.055 * t) * (0.4 + 1.3 * rnd());
-      }
-      return finish(d, rate, 0.7, 0.3);
     },
   },
   // Solucanın seyrek çağrısı

@@ -17,7 +17,7 @@ const HINTS = [
 ];
 
 // Hayvan ilk kez inat edince sıraya bakmadan açılır
-const STUBBORN = { key: 'inat', text: ['Direnince zinciri ters yana çek'], touch: ['Direnince ters yana sürükle'] };
+const STUBBORN = { key: 'inat', text: ['Direnince halatı ters yana çek'], touch: ['Direnince ters yana sürükle'] };
 
 // Yol gösteren ipuçları bitince bir kez görünür; dokunmatikte tuş olmadığı için çıkmaz
 const ROAR = { key: 'bogur', text: [['E'], 'böğür'] };

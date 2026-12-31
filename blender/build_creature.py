@@ -226,12 +226,16 @@ def part_human(args):
     K.save_tex("human", out)
 
 
-def head_groups(ps, mode, open_=0.0):
+def head_groups(ps, mode, fit=False):
     """Baş, tek ağız perdesi ve dört öğütücü halka: ayrı nesneler. Hepsi baş çerçevesinde modellenir."""
     obs = {}
     for name, group in [("head", "body"), ("perde", "perde")] + [(f"halka{j}", f"halka{j}") for j in range(len(head.RINGS))]:
         sel = [p for p in ps if p.group == group]
-        obs[name] = K.make_object(name, K.assemble(sel, mode))
+        data = K.assemble(sel, mode)
+        if fit:
+            inner = np.array([p.name in ("bogaz", "kor") or name != "head" for p in sel])[data["part"]]
+            data["verts"] = np.where(inner[:, None], head.fit(data["verts"], True), head.fit(data["verts"]))
+        obs[name] = K.make_object(name, data)
     return obs
 
 
@@ -305,13 +309,14 @@ def build_game_meshes():
     for name in segment.VARIANTS:  # üç halka çeşidi: aynı atlas, farklı sırt/yan eşleşmesi
         out[name] = (K.make_object(name, segment.variant(name, "lo")), "segment")
         out[name + "_lod"] = (K.make_object(name + "_lod", segment.variant(name, "lod")), "segment")
-    hg = head_groups(head.patches(), "lo")
+    hg = head_groups(head.patches(), "lo", fit=True)
     for k, o in hg.items():
         out[k] = (o, "head")
         if k != "head":
             o.parent = hg["head"]
-    empty("agiz", (0, 0, head.Z0), hg["head"])
-    empty("mentese", tuple(head.PIVOT), hg["head"])
+    mouth, pivot = head.fit(np.array([(0, 0, head.Z0), tuple(head.PIVOT)]), True)
+    empty("agiz", tuple(mouth), hg["head"])
+    empty("mentese", tuple(pivot), hg["head"])
     fp = fins.patches()
     for name, group in (("paddle", "body"), ("tail", "tail")):
         out[name] = (K.make_object(name, K.assemble([p for p in fp if p.group == group], "lo")), "fins")

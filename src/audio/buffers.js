@@ -96,12 +96,12 @@ export const RECIPES = {
       return finish(d, rate, 0.8, 0.12);
     },
   },
-  // Zincir gıcırtısı: takılıp kayan halkalar
+  // Halat gıcırtısı: gerilen liflerin takılıp kayması; tok ve kısa, metal çınlaması yok
   creak: {
     seconds: 0.62,
     variants: 4,
     fill(d, rate, rnd) {
-      const f = 330 + rnd() * 170;
+      const f = 150 + rnd() * 80;
       const pulses = 9 + Math.floor(rnd() * 6);
       let t = 0.004;
       for (let i = 0; i < pulses; i++) {
@@ -109,24 +109,14 @@ export const RECIPES = {
         const bend = 1 + 0.16 * u + (rnd() - 0.5) * 0.03;
         const amp = (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, u * 1.1 + 0.08))) * (0.6 + 0.4 * rnd());
         ring(d, rate, t, [
-          [f * bend, amp, 0.02],
-          [f * 2.31 * bend, amp * 0.7, 0.014],
-          [f * 4.07 * bend, amp * 0.4, 0.009],
-          [f * 6.9 * bend, amp * 0.18, 0.006],
+          [f * bend, amp, 0.012],
+          [f * 1.72 * bend, amp * 0.6, 0.008],
+          [f * 2.9 * bend, amp * 0.28, 0.005],
+          [f * 4.6 * bend, amp * 0.1, 0.003],
         ]);
         t += (0.034 - 0.02 * u) * (0.75 + 0.5 * rnd());
       }
       return finish(d, rate, 0.75);
-    },
-  },
-  // İki halkanın birbirine vurması
-  clink: {
-    seconds: 0.4,
-    variants: 3,
-    fill(d, rate, rnd) {
-      ring(d, rate, 0, bar(1180 + rnd() * 420, 0.6, 0.05));
-      ring(d, rate, 0.018 + rnd() * 0.03, bar(1650 + rnd() * 500, 0.4, 0.035));
-      return finish(d, rate, 0.6);
     },
   },
   // Yere çakılış gövdesi

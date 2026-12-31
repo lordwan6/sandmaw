@@ -237,7 +237,7 @@ export function createAudio({ context: given } = {}) {
     brown.connect(scrapeBand);
     const crawl = lfo(1.3, 0, deepGain.gain);
 
-    // Direnen hayvanın iniltisi ve gerilen zincirin çığlığı, hayvanın çektiği yandan
+    // Direnen hayvanın iniltisi ve gerilen halatın iniltisi, hayvanın çektiği yandan
     const strainPan = panNode(bed);
     const strainGain = gainNode(0, strainPan.input);
     const strainA = filterNode('bandpass', 236, 16, strainGain);
@@ -584,7 +584,7 @@ export function createAudio({ context: given } = {}) {
     glide(g.crawl.osc.frequency, wave * 0.8, 0.3);
     glide(g.scrapeGain.gain, depth * (0.4 + 0.35 * hard), 0.16);
 
-    // Direniş: inilti ve zincir çığlığı `strain` ile yükselir, hayvanın çektiği yandan gelir
+    // Direniş: inilti ve halat gıcırtısı `strain` ile yükselir, hayvanın çektiği yandan gelir
     const pull = smooth(strain, 0.06, 0.95);
     glide(g.groanGain.gain, (pull * 0.3 + 0.13 * tired * boosting) * (1 + 0.8 * depth), 0.16);
     if (rates.groan) glide(rates.groan, (0.82 + 0.36 * strain) * (1 - 0.28 * size), 0.22);
@@ -598,12 +598,11 @@ export function createAudio({ context: given } = {}) {
       bucking = true;
       if (now >= nextHeave) {
         shot('heave', { gain: 0.34 + 0.2 * strain, rate: (0.98 + random() * 0.12) * (1 - 0.28 * size), pan: buck * 0.6, echo: 0.22 });
-        shot('rattle', { gain: 0.09 + 0.08 * strain, rate: 0.9 + random() * 0.2, pan: buck * 0.5, delay: 0.12 });
         nextHeave = now + 3;
       }
     } else if (Math.abs(buck) < 0.12) bucking = false;
 
-    // Zincir sert dönüşe girerken ve dönüş sürerken aralıklı gıcırdar
+    // Halat sert dönüşe girerken ve dönüş sürerken aralıklı gıcırdar
     const breath = clamp(player.breath ?? 1, 0, 1);
     if (depth > 0.4 && breath < 0.25 && now >= nextPulse) {
       const urge = 1 - breath / 0.25;
@@ -614,7 +613,6 @@ export function createAudio({ context: given } = {}) {
     const jerk = Math.abs(turn - lastTurn) / CONTROL_STEP;
     lastTurn = turn;
     if (load < 0.35) {
-      if (!creakArmed && now > nextCreak - 0.4) shot('clink', { gain: 0.04, rate: 0.8 + random() * 0.3, pan: turn });
       creakArmed = true;
     }
     if (load > 0.55 && now >= nextCreak) {
@@ -735,7 +733,7 @@ export function createAudio({ context: given } = {}) {
   }
 
   // ---------------------------------------------------------- yer sarsıntıları
-  // Kendi çakılman: kısacık bir sessizlik, üst üste vuruş, uzun kuyruk, kum yağmuru, savrulan zincir
+  // Kendi çakılman: kısacık bir sessizlik, üst üste vuruş, uzun kuyruk, kum yağmuru
   function ownQuake(strength, size, now) {
     const slow = 1 - 0.28 * size;
     if (strength < 0.22) {
@@ -748,7 +746,6 @@ export function createAudio({ context: given } = {}) {
     hush(0.03, pause + 0.35 + 0.8 * strength, 0.7);
     shot('impact', { gain: 0.42 + 0.4 * strength, rate: (1.12 - 0.18 * strength) * slow, delay: pause, echo: 0.12, bus: 'direct' });
     shot('sandrain', { gain: 0.16 + 0.3 * strength, rate: (0.95 - 0.1 * strength) * slow, delay: pause + 0.16, echo: 0.1 });
-    shot('rattle', { gain: 0.1 + 0.16 * strength, rate: 0.85 + random() * 0.2, pan: random() * 0.8 - 0.4, delay: pause + 0.05 });
     if (now >= nextTail && strength > 0.32) {
       nextTail = now + 3;
       shot('tail', { gain: 0.25 + 0.45 * strength, rate: 0.98 * slow, delay: pause + 0.1, echo: 0.15, bus: 'direct' });
@@ -937,7 +934,6 @@ export function createAudio({ context: given } = {}) {
         hush(0.12, 0.3, 0.6);
         shot('burst', { gain: 0.45 + 0.4 * strength, rate: (1.02 - 0.14 * strength) * slow, delay: 0.03, echo: 0.2 });
         shot('sandrain', { gain: 0.2 + 0.18 * strength, rate: 0.9 * slow, delay: 0.35 });
-        shot('rattle', { gain: 0.12, rate: 0.85 + random() * 0.2, pan: random() * 0.8 - 0.4, delay: 0.1 });
       }
     },
 

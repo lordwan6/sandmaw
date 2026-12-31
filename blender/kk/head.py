@@ -251,4 +251,22 @@ def patches(k=1.0):
     return out
 
 
+# v0.8: baş gövdeden kalın değildir. Fırınlanan biçim aynı kalır; oyun ağı kurulurken tepesi gövde halkasının
+# tepesine (0.90) indirilir, ağız kendi içinde eşit oranda küçülür ve yuvarlak kalır.
+FLOOR, M = -0.55, 0.82  # sıkıştırmanın taban çizgisi, ağzın ölçeği
+FX = [-0.60, -0.40, -0.20, 0.00, 0.20, 0.40, 0.60, 0.80, 1.05]
+FZ = [1.0, 1.0, 0.94, 0.89, 0.868, 0.848, 0.838, 0.83, M]
+FY = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.98, 0.93, M]
+
+
+def fit(v, mouth=False):
+    """mouth: ağız takımı (perde, taş halkalar, boğaz, kor); her derinlikte aynı oran"""
+    v = np.array(v, dtype=float)
+    kz = M if mouth else np.interp(v[:, 0], FX, FZ)
+    ky = M if mouth else np.interp(v[:, 0], FX, FY)
+    v[:, 1] *= ky
+    v[:, 2] = FLOOR + (v[:, 2] - FLOOR) * kz
+    return v
+
+
 SHARED = lambda n: (n.startswith("yaka") and n != "yaka0") or (n.startswith("blok") and n != "blok0_0") or (n.startswith("pul") and int(n[5:]) > 2)

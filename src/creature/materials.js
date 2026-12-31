@@ -344,7 +344,7 @@ export function riderMaterial(boneTexture, tex) {
 
 // Dövme demir: çapa ve zincir. Pas, aşınmış sırtlar ve oyuklarda kum
 export function metalMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.5, metalness: 0.55 });
+  const m = new THREE.MeshStandardMaterial({ color: 0x5a5550, roughness: 0.46, metalness: 0.6 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uSand = shared.uSand;
     s.vertexShader = s.vertexShader
@@ -364,13 +364,41 @@ export function metalMaterial() {
           float rust = smoothstep(0.46, 0.66, n);
           float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
           float sand = smoothstep(0.55, 0.95, up) * smoothstep(0.60, 0.40, n) * 0.55;
-          diffuseColor.rgb = mix(diffuseColor.rgb * (0.70 + 0.7 * n), vec3(0.24, 0.085, 0.035), rust * 0.75);
+          diffuseColor.rgb = mix(diffuseColor.rgb * (0.70 + 0.7 * n), vec3(0.24, 0.085, 0.035), rust * 0.5);
           diffuseColor.rgb = mix(diffuseColor.rgb, uSand * 0.9, sand);
           roughnessFactor = mix(mix(0.36, 0.85, rust), 0.95, sand);
           metalnessFactor *= (1.0 - 0.8 * rust) * (1.0 - sand);
         }`);
   };
   m.customProgramCacheKey = () => 'kk-metal';
+  return { material: m };
+}
+
+// Siyah halat: üç kollu burgu, ince lif, üst yüzünde toz. uv.x yarıçap biriminde boy, uv.y çevre
+export function ropeMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0x0d0c0b, roughness: 0.86, metalness: 0 });
+  m.defines = { USE_UV: '' };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uSand = shared.uSand;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec3 uSand;\n${NOISE}`)
+      .replace('#include <normal_fragment_maps>', /* glsl */ `
+        {
+          float q = vUv.y * 3.0 + vUv.x * 0.30, px = fwidth(vUv.x) * 0.30;
+          float show = 1.0 - smoothstep(0.20, 0.70, px);
+          float strand = abs(sin(q * 3.14159265)); // kolun sırtı 1, aradaki oluk 0
+          vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+          vec3 r1 = cross(dy, normal), r2 = cross(normal, dx);
+          float det = dot(dx, r1), h = strand * 0.030;
+          vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+          normal = normalize(mix(normal, normalize(abs(det) * normal - g), show));
+          float fibre = kkNoise(vec2(q * 9.0, vUv.x * 1.3 - vUv.y * 4.0));
+          diffuseColor.rgb *= mix(1.0, (0.35 + 0.95 * strand) * (0.7 + 0.6 * fibre), show);
+          float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uSand * 0.5, 0.09 * smoothstep(0.3, 0.95, up) * smoothstep(0.35, 0.75, fibre));
+        }`);
+  };
+  m.customProgramCacheKey = () => 'kk-rope';
   return { material: m };
 }
 

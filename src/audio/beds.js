@@ -177,7 +177,7 @@ export const BEDS = {
     },
   },
 
-  // Kopacak gibi gerilen zincir: takılıp kayan baklaların çığlığı
+  // Kopacak gibi gerilen halat: burulan liflerin iniltisi
   squeal: {
     rate: 44100,
     make(rate) {
@@ -190,7 +190,7 @@ export const BEDS = {
         const bend = 1 + 0.035 * wave(u, 3, 0.2) + 0.02 * wave(u, 8, 0.6);
         const hold = Math.max(0, 0.55 + 0.35 * wave(u, 4, 0.1) + 0.35 * wave(u, 9, 0.4));
         const amp = hold * (0.55 + 0.45 * rnd());
-        if (amp > 0.02) ring(d, rate, t, [[512 * bend, amp, 0.045], [1130 * bend, amp * 0.6, 0.032], [1987 * bend, amp * 0.34, 0.019], [2903 * bend, amp * 0.16, 0.011]], true);
+        if (amp > 0.02) ring(d, rate, t, [[212 * bend, amp, 0.018], [371 * bend, amp * 0.6, 0.012], [640 * bend, amp * 0.3, 0.007], [1090 * bend, amp * 0.1, 0.004]], true);
         t += (0.94 + 0.12 * rnd()) / (74 + 24 * wave(u, 2, 0) + 12 * wave(u, 5, 0.35));
       }
       return level(d, 0.8);

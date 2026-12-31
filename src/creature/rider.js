@@ -1,8 +1,8 @@
-// Çapacı: botlarını iki plakanın arasındaki çatlağa sıkıştırıp zincirlere asılan sürücü. Hareket rider-motion.js'te,
+// Çapacı: botlarını iki plakanın arasındaki çatlağa sıkıştırıp halatlara asılan sürücü. Hareket rider-motion.js'te,
 // iskelet rider-rig.js'te, malzeme rider-material.js'tedir. Yakın gövde ve uzak kopya birer çizim çağrısıdır.
 import * as THREE from 'three';
 import { shared } from './materials.js';
-import { createChains } from './chain.js';
+import { createRopes } from './chain.js';
 import { BONES, skinLocal, skinWorld } from './rider-rig.js';
 import { FOOT, makeMotion, solve, pose } from './rider-motion.js';
 import { riderSkinMaterial, splitRider, SUN_DIR } from './rider-material.js';
@@ -33,7 +33,7 @@ export function createRiders({ scene, models, max }) {
     return { geo, info, mesh, n: 0 };
   });
 
-  const chain = createChains({ scene, max });
+  const chain = createRopes({ scene, max });
 
   // Atkı ucu: bütün sürücüler için tek dinamik geometri
   const vTotal = max * TAILS * NODES * 3;
@@ -89,7 +89,7 @@ export function createRiders({ scene, models, max }) {
     };
   }
 
-  // frame: gövde dengesi (9 sayı), deck: kabuğun gerçek çerçevesi (9 sayı); grips: sol ve sağ çapanın tuttuğu kenar
+  // frame: gövde dengesi (9 sayı), deck: kabuğun gerçek çerçevesi (9 sayı); grips: sol ve sağ kancanın tuttuğu kenar
   // o: { turn, airborne, near, chains, speed, crouch, dust, strain, buck, slam, chainSize, hull }
   function write(st, dt, frame, deck, x, y, z, scale, o, grips) {
     if (count >= max) return;
@@ -114,7 +114,7 @@ export function createRiders({ scene, models, max }) {
     const t1 = probe.on ? performance.now() : 0;
     if (probe.on) probe.all[slot] = { x, y, z, near: o.near, F: Array.from(A), S, M, P: Array.from(pose.p), hand: Array.from(pose.hand), gap: pose.gap };
 
-    // Çapalar ve zincirler: dönüşün tersindeki zincir gerilir
+    // Kancalar ve halatlar: dönüşün tersindeki halat gerilir
     if (o.chains) {
       seat.o[0] = x; seat.o[1] = y; seat.o[2] = z; seat.f.set(A);
       for (let i = 0; i < 2; i++) {

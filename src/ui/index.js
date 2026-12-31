@@ -177,7 +177,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   const notice = el('p', 'kk-notice');
   const hints = createHints({ recall, remember, storeKey: STORE.hints });
 
-  // Nefes: alt kenardan yükselen kumaş şerit; dümen zinciri üst kenarında uzanır
+  // Nefes: alt kenardan yükselen kumaş şerit; dümen halatı üst kenarında uzanır
   const breathState = el('span', 'kk-breath-state');
   const breathFill = el('i', 'kk-breath-fill');
   const breathMark = el('i', 'kk-breath-mark'); // yeniden dalmak için gereken nefes
@@ -457,7 +457,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     for (const panel of panels) panel.tick(dt);
   }
 
-  // Hayvan bir yana çekiyorsa: titreyen zincir ve karşı çekilecek yan
+  // Hayvan bir yana çekiyorsa: titreyen halat ve karşı çekilecek yan
   function refreshStrain(player, dt) {
     const strain = clamp(player.strain || 0, 0, 1);
     const buck = clamp(player.buck || 0, -1, 1);

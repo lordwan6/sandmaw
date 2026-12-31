@@ -14,7 +14,7 @@ const MAXN = CREATURE.maxNodes;
 const NEAR_RINGS = 200; // çeşit başına yakın (ayrıntılı) halka üst sınırı
 const FIRST = 1; // ilk gövde halkası başın taç plakasının altını doldurur, boyunda boşluk kalmaz
 // Yüzeyde baş kalkık gezer (yarıçap): yuvarlak ağzın tamamı kum çizgisinin üstünde kalır. Etki SINK_END düğümünde biter
-const HEAD_RISE = 0.27;
+const HEAD_RISE = 0.10; // az: baş gövdeyle aynı hizada akar, boyunda kambur olmaz
 const SINK_END = 5;
 const DEATH_TIME = 3.8;
 const BIRTH_TIME = 1.3;
@@ -310,7 +310,7 @@ export async function createCreatureView({ scene, heightAt, normalAt, sunDirecti
       rec.plough += (smooth(-0.55, -0.22, b) * (1 - smooth(0.25, 0.9, b)) - rec.plough) * (1 - Math.exp(-5 * dt));
     }
     const cry = rec.dying ? 0 : bellow(rec);
-    for (let i = 0; i < SINK_END; i++) P[i * 3 + 1] += (HEAD_RISE * rec.plough + 0.10 * cry) * r * (1 - smooth(0.6, SINK_END, i));
+    for (let i = 0; i < SINK_END; i++) P[i * 3 + 1] += (HEAD_RISE * rec.plough + 0.08 * cry) * r * (1 - smooth(0.6, SINK_END, i));
 
     const glow = (0.80 + 0.28 * Math.sin(clock * 2.3 + rec.id * 1.7)) * (1 - ease(Math.min(1, dying * 1.8)));
     const lodDist = r * (rec.isPlayer ? 13 : 9);
@@ -365,7 +365,7 @@ export async function createCreatureView({ scene, heightAt, normalAt, sunDirecti
     }
 
     // 3) Baş: burun, geçilen yolun eğimi ile benzetimin yunuslama açısı arasında durur
-    const lift = (0.05 + 0.05 * rec.jaw) * r;
+    const lift = 0.03 * rec.jaw * r;
     const hx = Math.cos(rec.heading), hz = Math.sin(rec.heading);
     const run = Math.hypot(P[0] - P[6], P[2] - P[8]) || 1;
     const path = clamp((P[1] - P[7]) / run, -1.2, 1.2);
@@ -391,7 +391,7 @@ export async function createCreatureView({ scene, heightAt, normalAt, sunDirecti
       place(parts.grind, hm, rec, glow * (1 + 0.55 * cry * (0.85 + 0.15 * Math.sin(clock * 29))), pack(0.5, coat), rec.grind);
     }
 
-    // 4) Sürücünün çevresindeki halkalar: zincirin üzerinden geçeceği yüzey ve çapaların tuttuğu kenarlar
+    // 4) Sürücünün çevresindeki halkalar: halatın üzerinden geçeceği yüzey ve kancaların tuttuğu kenarlar
     hull.count = 0;
     for (let i = HOOK_RING - 1; i <= Math.min(seatRing + 1, n - 1); i++) {
       ringAt(i, rec);
@@ -461,7 +461,7 @@ export async function createCreatureView({ scene, heightAt, normalAt, sunDirecti
     o.dust = rec.worn ? dust : dust * 0.22; // yeni doğan sürücü kuma bulanmış değildir; dalıştan çıkan bulanıktır
     o.near = rec.isPlayer || dist < 30; o.chains = dist < 150 && dying < 0.15;
     o.strain = rec.strain; o.buck = rec.buck; o.slam = rec.slam;
-    o.chainSize = HUMAN * Math.pow(r / 14, 0.25); // v0.4'teki boy: en küçük yaratıkta 0,5 m bakla
+    o.chainSize = HUMAN * Math.pow(r / 14, 0.25); // kanca ve halat yaratıkla çok az büyür
     riders.write(rec.rider, dt, F, RF, sx, sy, sz, HUMAN, o, grips);
     if (rec === closest) {
       relics.draw({
@@ -595,7 +595,7 @@ export async function createCreatureView({ scene, heightAt, normalAt, sunDirecti
       for (const b of partList) b.dispose();
       riders.dispose(); spill.dispose(); relics.dispose();
     },
-    takeWorst: riders.chain.takeWorst, // sınama: zincirin kabuğa en küçük uzaklığı
+    takeWorst: riders.chain.takeWorst, // sınama: halatın kabuğa en küçük uzaklığı
     get stats() { const sum = (l) => l.reduce((n, b) => n + b.count, 0); return { near: sum(near), far: sum(far) }; },
   };
   if (import.meta.env?.DEV) window.__creatureView = view; // sınama

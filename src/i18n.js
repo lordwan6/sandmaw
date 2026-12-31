@@ -75,7 +75,7 @@ export const EN = {
   'Dal düğmesine bas, gövdelerin altından geç': 'Press Dive to pass under bodies',
   'ile hızlan, önüne kırıp gövdene çarptır': 'to boost, cut in front and make them hit you',
   'Hızlanınca önüne kırıp gövdene çarptırabilirsin': 'When boosting, cut in front and make them hit you',
-  'Direnince zinciri ters yana çek': 'When it resists, pull the chain the other way',
+  'Direnince halatı ters yana çek': 'When it resists, pull the rope the other way',
   'Direnince ters yana sürükle': 'When it resists, drag the other way',
   'böğür': 'to roar',
 };

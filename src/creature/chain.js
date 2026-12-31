@@ -1,28 +1,15 @@
-// Zincirler ve çapalar. Her zincir küçük bir verlet halatıdır; sürücünün çerçevesinde saklanır, dünyada
-// çözülür ve kabuğun gerçek yüzeyinin dışına itilir: bol zincir kabuğa yatar, içinden geçmez.
+// Halatlar ve kancalar. Her halat küçük bir verlet zinciridir; sürücünün çerçevesinde saklanır, dünyada
+// çözülür ve kabuğun gerçek yüzeyinin dışına itilir: bol halat kabuğa yatar, içinden geçmez.
 import { Batch } from './batch.js';
-import { metalMaterial } from './materials.js';
-import { linkGeometry, hookGeometry, LINK_PITCH, HOOK_EYE } from './forge.js';
+import { metalMaterial, ropeMaterial } from './materials.js';
+import { hookGeometry, knotGeometry, HOOK_EYE } from './forge.js';
+import { createTubes } from './rope.js';
 import { HINGE, hinge, unhinge, onMain, besideMain, flare } from './plates.js';
 
 const N = 25; // halat düğümü
-const LINKS = 112; // zincir başına en çok bakla
 const STRIDE = 19;
-// Bakla boyu elden uzaklığa göre: ilk 1,5 m'de avuca sığar (genişlik ~7 cm), çapaya doğru düzgünce irileşir
-const FINE = 0.075, HELD = 1.5, GROW = 0.13;
-const heavy = (size) => 0.42 * size; // v0.4 baklası
-const linkAt = (s, b) => Math.min(b, FINE + GROW * Math.max(0, s - HELD));
-// Elden s uzaklığa kadar kaç bakla sığar ve bunun tersi
-const linksTo = (s, b) => {
-  if (s < HELD) return s / FINE;
-  const e = HELD + (b - FINE) / GROW, m = Math.min(s, e);
-  return HELD / FINE + Math.log((FINE + GROW * (m - HELD)) / FINE) / GROW + Math.max(0, s - e) / b;
-};
-const reachOf = (n, b) => {
-  if (n < HELD / FINE) return n * FINE;
-  const k = n - HELD / FINE, m = Math.log(b / FINE) / GROW;
-  return k < m ? HELD + FINE * (Math.exp(k * GROW) - 1) / GROW : HELD + (b - FINE) / GROW + (k - m) * b;
-};
+const NEAR = 72, FAR = 22; // halat başına çizim halkası
+const ROPE = 0.05; // m, halatın yarıçapı: elden kancaya kadar hep aynı
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // Gövdenin sürücü çevresindeki kısa parçası: ardışık halkaların çerçeveleri (önden arkaya), bükülmesi,
@@ -97,27 +84,25 @@ export class Hull {
   }
 }
 
-export function createChains({ scene, max }) {
-  const metal = metalMaterial();
-  const links = new Batch(scene, 2 * LINKS * 4);
-  links.add(linkGeometry(), metal, { plain: true });
-  const linksFar = new Batch(scene, max * 2 * LINKS);
-  linksFar.add(linkGeometry(10, 4), metal, { plain: true });
+export function createRopes({ scene, max }) {
+  const metal = metalMaterial(), cord = ropeMaterial();
+  const ropes = createTubes(scene, cord.material, 8, NEAR + 2, 9);
+  const ropesFar = createTubes(scene, cord.material, max * 2, FAR + 2, 5);
+  const knots = new Batch(scene, max * 2);
+  knots.add(knotGeometry(), cord, { plain: true });
   const hooks = new Batch(scene, max * 2);
   hooks.add(hookGeometry(), metal, { plain: true });
 
   const w = new Float32Array(N * 3), prev = new Float32Array(N * 3);
   const f = new Float32Array(9), g9 = new Float32Array(9);
-  const len = new Float32Array(N), lift = new Float32Array(N); // düğüme kadar boy, zincirin yarı kalınlığı
-  const ends = new Float32Array((LINKS + 1) * 3); // bakla ekleri
-  const stale = new Uint8Array(LINKS); // yeri değişen, yeniden sınanacak baklalar
-  const A = new Float32Array(3), B = new Float32Array(3), M = new Float32Array(3);
+  const len = new Float32Array(N), lift = new Float32Array(N); // düğüme kadar boy, yüzeyden pay
+  const ends = new Float32Array((NEAR + 1) * 3), soft = new Float32Array((NEAR + 1) * 3); // çizim noktaları
   let clock = 0;
-  let worst = 9; // sınama: bakla merkezlerinin yüzeye en küçük uzaklığı (m)
+  let worst = 9; // sınama: halat ekseninin yüzeye en küçük uzaklığı (m)
 
   const makeState = () => ({ p: new Float32Array(N * 3), q: new Float32Array(N * 3), ready: false, n: 0, yaw: 0, pitch: 0 });
 
-  // Kabuğa çarpma esnemez: itilen düğüm hız kazanmaz, zincir havaya fırlamaz
+  // Kabuğa çarpma esnemez: itilen düğüm hız kazanmaz, halat havaya fırlamaz
   function shove(hull, k) {
     hull.lift = lift[k / 3];
     const x = w[k], y = w[k + 1], z = w[k + 2];
@@ -125,23 +110,21 @@ export function createChains({ scene, max }) {
     prev[k] += w[k] - x; prev[k + 1] += w[k + 1] - y; prev[k + 2] += w[k + 2] - z;
   }
 
-  // x ekseni (dx,dy,dz); yukarı ekseni verilen vektöre en yakın; quarter: 90 derece çevrilmiş bakla
-  function basis(dx, dy, dz, ux, uy, uz, quarter) {
+  // x ekseni (dx,dy,dz); yukarı ekseni verilen vektöre en yakın
+  function basis(dx, dy, dz, ux, uy, uz) {
     const d = ux * dx + uy * dy + uz * dz;
     ux -= dx * d; uy -= dy * d; uz -= dz * d;
     const l = 1 / (Math.hypot(ux, uy, uz) || 1); ux *= l; uy *= l; uz *= l;
     const rx = dy * uz - dz * uy, ry = dz * ux - dx * uz, rz = dx * uy - dy * ux;
-    f[0] = dx; f[1] = dy; f[2] = dz;
-    if (quarter) { f[3] = rx; f[4] = ry; f[5] = rz; f[6] = -ux; f[7] = -uy; f[8] = -uz; }
-    else { f[3] = ux; f[4] = uy; f[5] = uz; f[6] = rx; f[7] = ry; f[8] = rz; }
+    f[0] = dx; f[1] = dy; f[2] = dz; f[3] = ux; f[4] = uy; f[5] = uz; f[6] = rx; f[7] = ry; f[8] = rz;
   }
 
-  // Çapa başa bakan dudağı alttan kavrar, sapı plakanın üstünden sürücüye uzanır.
+  // Kanca başa bakan dudağın önünden dolanıp ucu plakayı alttan delip üste çıkar, sapı plakanın üstünden sürücüye uzanır.
   // grip: { e: kenar noktası, b: plaka boyunca geriye (sürücüye), n: plakanın dış normali, thick: kenar kalınlığı (m) } (dünya)
-  // seat: sürücünün yeri ve çerçevesi; size: zincirin insan ölçeğine göre boyu; ten: 0 bol .. 1 gergin
+  // seat: sürücünün yeri ve çerçevesi; size: takımın insan ölçeğine göre boyu; ten: 0 bol .. 1 gergin
   function write(st, dt, side, hand, o, grip, hull, seat, size, ten, near) {
     const { e, b, n } = grip;
-    // 1) Çapa: kenarı kavramış durumda zincirin yönüne biraz döner
+    // 1) Kanca: kenarı kavramış durumda halatın yönüne biraz döner
     let dx = hand[o] - e[0], dy = hand[o + 1] - e[1], dz = hand[o + 2] - e[2];
     const d = 1 / (Math.hypot(dx, dy, dz) || 1); dx *= d; dy *= d; dz *= d;
     const tx = b[1] * n[2] - b[2] * n[1], ty = b[2] * n[0] - b[0] * n[2], tz = b[0] * n[1] - b[1] * n[0];
@@ -150,16 +133,16 @@ export function createChains({ scene, max }) {
     st.yaw += (clamp(Math.atan2(across, Math.max(along, 0.2)), -0.62, 0.62) * (0.55 + 0.45 * ten) - st.yaw) * ease;
     st.pitch += (clamp(Math.atan2(over, Math.hypot(along, across)) - 0.05, -0.04, 0.16) - st.pitch) * ease;
     const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw), cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
-    basis(-(b[0] * cy + tx * sy) * cp - n[0] * sp, -(b[1] * cy + ty * sy) * cp - n[1] * sp, -(b[2] * cy + tz * sy) * cp - n[2] * sp, n[0], n[1], n[2], false);
+    basis(-(b[0] * cy + tx * sy) * cp - n[0] * sp, -(b[1] * cy + ty * sy) * cp - n[1] * sp, -(b[2] * cy + tz * sy) * cp - n[2] * sp, n[0], n[1], n[2]);
     // Boy insan ölçeğinde kalır; yalnız ağız açıklığı kenarın kalınlığına uyar
-    const need = grip.thick / 0.082, hs = Math.max(2.3 * size, 0.8 * need), open = Math.max(hs, need) / hs;
+    const need = grip.thick / 0.082, hs = Math.max(3.0 * size, 0.8 * need), rad = ROPE * size, open = Math.max(hs, need) / hs;
     g9.set(f);
     for (let k = 3; k < 6; k++) g9[k] *= open;
     hooks.push(e[0], e[1], e[2], g9, hs, hs);
     const h1 = HOOK_EYE[0] * hs, h2 = HOOK_EYE[1] * hs * open;
     const ex = e[0] + f[0] * h1 + f[3] * h2, ey = e[1] + f[1] * h1 + f[4] * h2, ez = e[2] + f[2] * h1 + f[5] * h2;
 
-    // 2) Halat: düğüm 0 el, son düğüm çapanın halkası
+    // 2) Halat: düğüm 0 el, son düğüm kancanın halkası
     const S = seat.f, O = seat.o;
     const last = (N - 1) * 3;
     const cx = ex - hand[o], cyy = ey - hand[o + 1], cz = ez - hand[o + 2];
@@ -183,8 +166,8 @@ export function createChains({ scene, max }) {
     const steps = dt > 0 ? clamp(Math.ceil(dt * 60 - 0.3), 1, 3) : 0;
     const h = Math.min(dt, 0.05) / (steps || 1);
     const loose = 1 - ten;
-    for (let i = 0; i < N; i++) lift[i] = 0.03 + 0.21 * linkAt(chord * i / (N - 1), heavy(size));
-    const rest = (chord * (1.0015 + 0.085 * loose * loose)) / (N - 1);
+    for (let i = 0; i < N; i++) lift[i] = rad + 0.02;
+    const rest = (chord * (1.0015 + 0.035 * loose * loose)) / (N - 1);
     const g = -14 * (0.12 + 0.88 * loose) * h * h, keep = Math.exp(-(1.6 + 5 * ten) * h);
     for (let s = 0; s < steps; s++) {
       for (let k = 3; k < last; k += 3) {
@@ -202,9 +185,18 @@ export function createChains({ scene, max }) {
           const k = i * 3, m = k + 3;
           const x = w[m] - w[k], y = w[m + 1] - w[k + 1], z = w[m + 2] - w[k + 2];
           const l = Math.hypot(x, y, z) || 1e-5;
-          if (l < rest) continue; // zincir itmez, yalnız çeker
+          if (l < rest) continue; // halat itmez, yalnız çeker
           const c = (l - rest) / l;
           const wa = i === 0 ? 0 : i === N - 2 ? 1 : 0.5;
+          w[k] += x * c * wa; w[k + 1] += y * c * wa; w[k + 2] += z * c * wa;
+          w[m] -= x * c * (1 - wa); w[m + 1] -= y * c * (1 - wa); w[m + 2] -= z * c * (1 - wa);
+        }
+        // Halat kırılmaz: üç ardışık düğüm birbirine katlanamaz, büküm geniş kavise yayılır
+        for (let k = 0; k < last - 3; k += 3) {
+          const m = k + 6, x = w[m] - w[k], y = w[m + 1] - w[k + 1], z = w[m + 2] - w[k + 2];
+          const l = Math.hypot(x, y, z) || 1e-5, min = 1.94 * rest;
+          if (l >= min) continue;
+          const c = (l - min) / l * 0.5, wa = k === 0 ? 0 : m === last ? 1 : 0.5;
           w[k] += x * c * wa; w[k + 1] += y * c * wa; w[k + 2] += z * c * wa;
           w[m] -= x * c * (1 - wa); w[m + 1] -= y * c * (1 - wa); w[m + 2] -= z * c * (1 - wa);
         }
@@ -223,7 +215,7 @@ export function createChains({ scene, max }) {
     }
     // Yük altında uğuldayan titreşim (yalnız çizimde)
     if (ten > 0.6 && near) {
-      const amp = 0.10 * size * (ten - 0.6);
+      const amp = 0.05 * size * (ten - 0.6);
       for (let i = 1; i < N - 1; i++) {
         const t = i / (N - 1), k = i * 3;
         const v = Math.sin(Math.PI * t * 5) * Math.sin(clock * 71 + side) + Math.sin(Math.PI * t * 2) * Math.sin(clock * 47 + side * 2);
@@ -232,64 +224,45 @@ export function createChains({ scene, max }) {
       }
     }
 
-    // 3) Baklalar: elde ince, çapada iri
+    // 3) Çizim noktaları: düğümlerin arasından geçen yumuşak eğri, eşit aralıkla
     len[0] = 0;
     for (let i = 1; i < N; i++) {
       const k = i * 3;
       len[i] = len[i - 1] + Math.hypot(w[k] - w[k - 3], w[k + 1] - w[k - 2], w[k + 2] - w[k - 1]);
     }
-    const total = len[N - 1];
-    const big = heavy(size), want = linksTo(total, big);
-    if (!st.n || Math.abs(want - st.n) > 0.75) st.n = clamp(Math.round(want), 5, LINKS);
-    const batch = near ? links : linksFar;
-    const count = st.n;
-    let seg = 1;
-    const spot = (u, out) => {
-      const s = clamp(u, 0, 1) * total;
+    const total = len[N - 1], count = near ? NEAR : FAR;
+    for (let i = 0, seg = 1; i <= count; i++) {
+      const s = total * i / count;
       while (seg < N - 1 && len[seg] < s) seg++;
-      const t = clamp((s - len[seg - 1]) / (len[seg] - len[seg - 1] || 1), 0, 1), k = seg * 3;
-      for (let a = 0; a < 3; a++) out[a] = w[k - 3 + a] + (w[k + a] - w[k - 3 + a]) * t;
-    };
-    for (let i = 0; i <= count; i++) {
-      spot(reachOf(i / count * want, big) / total, B);
-      ends.set(B, i * 3);
+      const t = clamp((s - len[seg - 1]) / (len[seg] - len[seg - 1] || 1), 0, 1), t2 = t * t, t3 = t2 * t;
+      const k1 = (seg - 1) * 3, k2 = seg * 3, k0 = Math.max(0, k1 - 3), k3 = Math.min(last, k2 + 3);
+      for (let a = 0; a < 3; a++) {
+        ends[i * 3 + a] = 0.5 * (2 * w[k1 + a] + (w[k2 + a] - w[k0 + a]) * t + (2 * w[k0 + a] - 5 * w[k1 + a] + 4 * w[k2 + a] - w[k3 + a]) * t2 + (3 * w[k1 + a] - w[k0 + a] - 3 * w[k2 + a] + w[k3 + a]) * t3);
+      }
     }
-    // Plaka dudağı iki ek arasında kalabilir: baklanın ortası kabuğu kesiyorsa iki ucu birlikte kaldırılır
-    const thick = (i) => 0.47 * 0.945 * Math.hypot(ends[i + 3] - ends[i], ends[i + 4] - ends[i + 1], ends[i + 5] - ends[i + 2]);
+    // Plaka dudağı iki düğümün arasında kalabilir: her nokta kabuğun dışına itilir, sonra eğri yumuşatılır
     if (near) {
-      stale.fill(1);
-      for (let pass = 0; pass < 6; pass++) {
-        let moved = false;
-        for (let i = 0; i < count; i++) {
-          if (!stale[i]) continue;
-          stale[i] = 0;
-          const k = i * 3;
-          for (let a = 0; a < 3; a++) M[a] = B[a] = (ends[k + a] + ends[k + 3 + a]) / 2;
-          hull.lift = thick(k);
-          if (hull.push(M, 0) >= -0.01) continue;
-          moved = true;
-          stale[i] = 1; if (i) stale[i - 1] = 1; if (i < count - 1) stale[i + 1] = 1;
-          const w0 = i ? 1 : 0, w1 = i < count - 1 ? 1 : 0, w = 2 / (w0 + w1);
-          for (let a = 0; a < 3; a++) { const m = (M[a] - B[a]) * w; ends[k + a] += m * w0; ends[k + 3 + a] += m * w1; }
-        }
-        if (!moved) break;
+      const end = count * 3;
+      for (let pass = 0; pass < 9; pass++) {
+        hull.lift = rad * 1.15;
+        for (let k = 3; k < end; k += 3) hull.push(ends, k);
+        if (pass === 8) break;
+        soft.set(ends);
+        for (let k = 3; k < end; k++) ends[k] = 0.5 * soft[k] + 0.25 * (soft[k - 3] + soft[k + 3]);
       }
       hull.lift = 0;
+      for (let k = 6; k < end - 3; k += 3) worst = Math.min(worst, hull.push(ends, k, false));
     }
-    for (let i = 0; i < count; i++) {
-      const k = i * 3, x = ends[k + 3] - ends[k], y = ends[k + 4] - ends[k + 1], z = ends[k + 5] - ends[k + 2];
-      const l = Math.hypot(x, y, z) || 1e-4;
-      // Baklalar sırayla iki yana 45 derece yatar: kabuğa yaslanan zincir böyle durur
-      basis(x / l, y / l, z / l, n[0], n[1], n[2], i & 1);
-      for (let a = 3; a < 6; a++) { const u = f[a], v = f[a + 3]; f[a] = (u + v) * Math.SQRT1_2; f[a + 3] = (v - u) * Math.SQRT1_2; }
-      const s = (l / LINK_PITCH) * 1.03;
-      for (let a = 0; a < 3; a++) M[a] = (ends[k + a] + ends[k + 3 + a]) / 2;
-      batch.push(M[0], M[1], M[2], f, s, s);
-      if (near) worst = Math.min(worst, hull.push(M, 0, false));
-    }
+    (near ? ropes : ropesFar).push(ends, count + 1, rad, n);
+
+    // 4) Düğüm: halat kancanın halkasından geçip kendi üstüne sarılır
+    const k = count * 3, x = ends[k] - ends[k - 6], y = ends[k + 1] - ends[k - 5], z = ends[k + 2] - ends[k - 4];
+    const l = 1 / (Math.hypot(x, y, z) || 1);
+    basis(x * l, y * l, z * l, n[0], n[1], n[2]);
+    knots.push(ex, ey, ez, f, rad, rad);
   }
 
-  const all = [links, linksFar, hooks];
+  const all = [ropes, ropesFar, hooks, knots];
   return {
     makeState,
     write,

@@ -1,9 +1,9 @@
-<img src="docs/images/cover.jpg" width="100%" alt="Sandmaw cover: a small rider in a blue scarf pulls a heavy chain hooked to a shell plate on the back of a mountain-sized sand creature, under a huge pale moon. Tagline: It never stops. Hold on.">
+<img src="docs/images/cover.jpg" width="100%" alt="Sandmaw cover: a small rider pulls a black rope hooked into a shell plate on the back of a mountain-sized sand creature. Tagline: It never stops. Hold on.">
 
 # Sandmaw
 
 A single-player 3D arena game for the browser. You are a small human standing on the back of a mountain-sized creature that never stops moving.
-You steer it by pulling its shell plates with chains, dive under the dunes, follow red mineral veins to grow, and make rivals crash into your body.
+You steer it by pulling its shell plates with hooked ropes, dive under the dunes, follow red mineral veins to grow, and make rivals crash into your body.
 
 The interface is available in English and Turkish. It follows your browser language, and you can switch in the menu.
 
@@ -12,12 +12,12 @@ The interface is available in English and Turkish. It follows your browser langu
 <table>
   <tr>
     <td align="center" valign="top" width="50%">
-      <img src="docs/images/ride.jpg" width="100%" alt="Riding: turning right, the rider pulls the left chain across a back covered in overlapping shell plates."><br>
+      <img src="docs/images/ride.jpg" width="100%" alt="Riding: turning left, the rider pulls the right rope, which is hooked into a shell plate, while the creature passes between giant ribs."><br>
       <b>Riding</b><br>
       <sub>Turn one way and the plate on the other side lifts.</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <img src="docs/images/far-view.jpg" width="100%" alt="Far view: the whole creature curves across the dunes while a red-shelled rival passes nearby."><br>
+      <img src="docs/images/far-view.jpg" width="100%" alt="Far view: the whole creature curves past giant ribs across the dunes, with two rivals in the distance."><br>
       <b>Far view</b><br>
       <sub>Hold C to see the whole animal.</sub>
     </td>
@@ -78,7 +78,7 @@ npm run build   # production build in dist/
 |---|---|
 | `src/sim` | Physics, rules and rivals. Runs without a browser. |
 | `src/world` | Dunes, trails, dust, sky, storm |
-| `src/creature` | Creature, chains and rider |
+| `src/creature` | Creature, ropes and rider |
 | `src/ui`, `src/audio` | Interface and sound |
 | `blender` | Python scripts that generate the 3D models |
 | `tests` | Simulation tests |

@@ -106,10 +106,10 @@ function glance(st, h, x, z, A, giants) {
     best = d; yaw = a;
   }
   if (!Number.isNaN(yaw) && rand(st) < 0.75) { st.look = clamp(yaw, -1.2, 1.2); st.lookP = 0.10; st.lookT += 0.8; }
-  else { st.look = (rand(st) * 2 - 1) * 0.95; st.lookP = rand(st) < 0.3 ? -0.42 : 0.04; } // ara sıra botlarına, zincirine bakar
+  else { st.look = (rand(st) * 2 - 1) * 0.95; st.lookP = rand(st) < 0.3 ? -0.42 : 0.04; } // ara sıra botlarına, halatına bakar
 }
 
-// Tek elle kısa işler: 0 gözlüğü siler, 1 yüzünü siperler, 2 kolundan kumu silkeler, 3 zinciri ileriden kavrar, 4 omuz gevşetir
+// Tek elle kısa işler: 0 gözlüğü siler, 1 yüzünü siperler, 2 kolundan kumu silkeler, 3 halatı ileriden kavrar, 4 omuz gevşetir
 function gesture(st, h, calm, wind) {
   if (st.g < 0) {
     if ((st.gNext -= h * (calm ? 1 : 0.15)) > 0 || !calm) return;
@@ -118,7 +118,7 @@ function gesture(st, h, calm, wind) {
     st.gd = [2.1, 2.9, 2.3, 1.25, 1.9][st.g] * (0.9 + 0.25 * rand(st)); st.gt = 0; st.gh = rand(st) < 0.5 ? 0 : 1;
   } else {
     st.gt += h;
-    if (!calm && st.g < 3 && st.gt < st.gd - 0.55) st.gt = st.gd - 0.55; // iş yarım kalır, el zincire döner
+    if (!calm && st.g < 3 && st.gt < st.gd - 0.55) st.gt = st.gd - 0.55; // iş yarım kalır, el halata döner
     if (st.gt >= st.gd) { st.g = -1; st.gNext = 3.5 + rand(st) * 6.5; }
   }
 }
@@ -189,7 +189,7 @@ export function solve(st, dt, A, Q, x, y, z, o, giants) {
     T[3] = (0.10 * L + 0.07 * n1 - 0.10 * bk - 0.05 * step) * (1 - 0.5 * tuck);
     T[4] = -0.10 + 0.10 * pull - 0.22 * Bo - 0.36 * tuck + 0.03 * n2 * idle;
     T[5] = -0.17 * dir * pull + 0.08 * n3 * idle + 0.12 * bk;
-    // Göğüs: ters yandaki zincire bütün sırtıyla asılır, gövde dönüşün içine yatar
+    // Göğüs: ters yandaki halata bütün sırtıyla asılır, gövde dönüşün içine yatar
     T[6] = (0.24 * L + 0.055 * n2 * idle - 0.20 * bk + 0.12 * stag * n4) * (1 - 0.6 * tuck);
     T[7] = -0.17 + (0.34 + 0.10 * tug) * pull - 0.42 * Bo - 0.92 * K - 0.85 * H * (1 - K) + 0.024 * br * (1 + st.effort) + 0.045 * n1 * idle + 0.08 * stag * n5 + 0.10 * relax;
     T[8] = -0.46 * dir * pull + 0.11 * n1 * idle + 0.20 * bk + 0.05 * stag * n5;
@@ -209,7 +209,7 @@ export function solve(st, dt, A, Q, x, y, z, o, giants) {
       T[k + 2] = (0.21 + 0.09 * mine - 0.03 * give - 0.05 * Bo - 0.05 * tuck) * s + 0.05 * L + 0.24 * bk + 0.03 * stag * n4;
       T[18 + i] = 0.006 * br * (1 + st.effort) + 0.028 * mine + 0.030 * tuck + 0.02 * W + 0.045 * relax;
       let pass = 0;
-      if (g >= 0 && g < 3 && i === st.gh) { // zinciri öteki ele verir, işini görür, geri alır
+      if (g >= 0 && g < 3 && i === st.gh) { // halatı öteki ele verir, işini görür, geri alır
         const p = 12 + (1 - i) * 3, go = ease(0, 0.12, gu), away = ease(0.20, 0.36, gu) * (1 - ease(0.72, 0.86, gu)), back = 1 - ease(0.90, 1, gu);
         pass = gu > 0.16 && gu < 0.89 ? 1 : 0;
         const w = go * back, hx = st.head[0], hy = st.head[1], hz = st.head[2], sw = Math.sin((st.gt - 0.36 * st.gd) * 8.2);

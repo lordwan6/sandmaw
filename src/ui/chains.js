@@ -1,6 +1,6 @@
-// Dümen göstergesi: nefes şeridinin üst kenarında uzanan ince zincir.
-// Tutamak dönülen yana kayar. Hayvan direnince zincir titrer; kızıl baklalar onun çektiği yanı,
-// kemik rengi baklalar senin çektiğin yanı gösterir.
+// Dümen göstergesi: nefes şeridinin üst kenarında uzanan ince halat.
+// Tutamak dönülen yana kayar. Hayvan direnince halat titrer; kızıl parça onun çektiği yanı,
+// kemik rengi parça senin çektiğin yanı gösterir.
 import { svg } from './emblem.js';
 
 const REACH = 176; // tam çekişte tutamağın ortadan uzaklığı
@@ -8,8 +8,8 @@ const END = 212;
 const BEND = 6 / 200 ** 2; // şeridin kavisli kenarını izler
 const BASE_Y = 13;
 
-// Ortadan x'e kadar uzanan kavis; bakla dizisi hep ortadan başladığı için
-// aydınlanan parça alttaki zincirle üst üste oturur. `bow`: titreşen telin karnı.
+// Ortadan x'e kadar uzanan kavis; burgu hep ortadan başladığı için
+// aydınlanan parça alttaki halatla üst üste oturur. `bow`: titreşen telin karnı.
 const arc = (x, bow = 0) => `M0 ${BASE_Y}Q${(x / 2).toFixed(1)} ${(BASE_Y + bow).toFixed(2)} ${x.toFixed(1)} ${(BASE_Y + BEND * x * x).toFixed(2)}`;
 const unit = (v) => Math.min(1, Math.max(-1, Number.isFinite(v) ? v : 0));
 
@@ -37,9 +37,9 @@ export function createChains() {
       const shaking = tense > 0.06 && !still?.matches;
       const key = `${steer}|${drag}`;
       if (key === last && !shaking) return;
-      last = shaking ? '' : key; // titreme bitince zincir düz hâline bir kez daha çizilir
+      last = shaking ? '' : key; // titreme bitince halat düz hâline bir kez daha çizilir
       clock += dt;
-      // Birbirine oturmayan iki salınım: kalın bir zincirin düzensiz sarsıntısı
+      // Birbirine oturmayan iki salınım: kalın bir halatın düzensiz sarsıntısı
       const bow = shaking ? tense * (5.5 * Math.sin(clock * 47) + 3.5 * Math.sin(clock * 71 + 1)) : 0;
       draw(left, arc(-END, -bow));
       draw(right, arc(END, bow));
