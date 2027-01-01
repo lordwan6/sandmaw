@@ -625,10 +625,11 @@ export function createAudio({ context: given } = {}) {
 
   function updateStorm(player) {
     const g = graph;
+    const arena = lastState?.arenaRadius ?? WORLD.arenaRadius;
     const x = player ? player.x : listener.x;
     const z = player ? player.z : listener.z;
     const distance = Math.hypot(x, z);
-    const near = player ? smooth(distance, WORLD.arenaRadius * 0.76, WORLD.arenaRadius * 1.03) : 0;
+    const near = player ? smooth(distance, arena - 240, arena + 30) : 0;
     const inside = player ? clamp((player.outsideTime || 0) / 4, 0, 1) : 0;
     const power = near * near;
     glide(g.stormGain.gain, 1.5 * power + 0.7 * inside, 0.25);
@@ -814,9 +815,10 @@ export function createAudio({ context: given } = {}) {
   // Bağlam `resume`dan sonra kısa bir an daha "suspended" görünür; o andaki olaylar kaybolmasın
   const audible = () => given || ctx.state === 'running' || (!document.hidden && performance.now() - unlockedAt < 1200);
 
+  let held = false;
   function onVisibility() {
     if (!unlocked) return;
-    if (document.hidden) ctx.suspend?.().catch(() => {});
+    if (document.hidden || held) ctx.suspend?.().catch(() => {});
     else ctx.resume?.().catch(() => {});
   }
 
@@ -839,6 +841,12 @@ export function createAudio({ context: given } = {}) {
   }
 
   return {
+    // Duraklatma: bütün sesler olduğu yerde donar
+    pause(on) {
+      held = on;
+      onVisibility();
+    },
+
     // Bir kullanıcı hareketinin içinde çağrılır
     unlock() {
       if (failed || given) return;
@@ -887,6 +895,18 @@ export function createAudio({ context: given } = {}) {
         mouth = Math.min(9, mouth + Math.sqrt(Math.max(0, event.value || 0)));
         return;
       }
+
+      if (event.type === 'skim' && own) {
+        // Yanından geçen dev gövdenin rüzgârı ve ince bir kristal
+        shot('spray', { gain: 0.2, rate: 1.15, echo: 0.1 });
+        shot('crystal', { gain: 0.05, rate: degree(event.chain) * 0.62, delay: 0.05, echo: 0.35 });
+        return;
+      }
+      if (event.type === 'geyser-warn' || event.type === 'geyser') {
+        farQuake(event, event.type === 'geyser' ? 1 : 0.3, 26, event.type === 'geyser' ? 'breach' : 'dive');
+        return;
+      }
+      if (['scare', 'crown', 'finish', 'geyser-reach'].includes(event.type)) return;
 
       if (event.type === 'roar') {
         const source = own && player ? player : lastState?.creatures?.find((c) => c.id === event.id);

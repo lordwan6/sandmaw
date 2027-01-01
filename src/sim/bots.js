@@ -66,6 +66,9 @@ export class Bot {
     this.delay = this.persona.delay * (0.8 + 0.5 * rng()) + lerp(SKILL.slow[0], SKILL.slow[1], this.skill);
     this.foresee = lerp(SKILL.foresee[0], SKILL.foresee[1], this.skill);
     this.focus();
+    this.fear = 0; // s, böğürmeden ürkmüş: kaçıyor
+    this.fromX = 0;
+    this.fromZ = 0;
     this.boost = false; // hızlanma tuşu
     this.boostLeft = 0;
     this.boostWait = lerp(SKILL.boostEvery[0], SKILL.boostEvery[1], rng());
@@ -81,12 +84,25 @@ export class Bot {
     this.loot = 0; // son arc() boyunca görülen tuz
   }
 
+  // Biri böğürdü: avı bırakır, sesten kaçar, can havliyle hızlanır
+  scare(x, z, seconds) {
+    this.fear = seconds;
+    this.fromX = x;
+    this.fromZ = z;
+    this.prey = -1;
+    this.huntWait = Math.max(this.huntWait, seconds + 5);
+    this.goalIn = 0;
+    this.thinkIn = 0;
+    this.boostLeft = seconds * 0.7;
+  }
+
   // Dikkat dalgalanır: aynı bot bir gövdeyi kâh erken kâh geç fark eder
   focus() {
     this.notice = lerp(SKILL.notice[0], SKILL.notice[1], this.skill) * (0.6 + 0.8 * this.rng());
   }
 
   update(dt, time, body, world) {
+    this.fear -= dt;
     this.boostLeft -= dt;
     this.boostWait -= dt;
     this.boost = this.boostLeft > 0;
@@ -138,7 +154,7 @@ export class Bot {
     if (Math.hypot(c.x, c.z) > this.edge) this.inward = true;
     else if (this.inward && Math.cos(Math.atan2(-c.z, -c.x) - c.heading) > 0.3) this.inward = false;
     const out = this.inward;
-    const err = wrapAngle((out ? Math.atan2(-c.z, -c.x) : Math.atan2(this.gz - c.z, this.gx - c.x)) - c.heading);
+    const err = wrapAngle((out ? Math.atan2(-c.z, -c.x) : this.fear > 0 ? Math.atan2(c.z - this.fromZ, c.x - this.fromX) : Math.atan2(this.gz - c.z, this.gx - c.x)) - c.heading);
     // Baş geç durur: o sürede dönülecek açı baştan düşülür
     let want = clamp(((err - body.yawRate * body.yawLag) / body.yawMax) * 1.6, -1, 1);
     // Hedef tam arkadaysa başladığı yana dönmeyi sürdürür (yoksa iki yan arasında kararsız kalır)
@@ -147,11 +163,13 @@ export class Bot {
     let horizon = Math.min(8.5, (1.571 / body.yawMax) * 1.05 + 0.6 + body.yawLag) * this.persona.horizon;
     if (this.lapseLeft > 0 && Math.hypot(c.x, c.z) < this.edge - wheel * 1.5) horizon *= 0.3;
 
+    if (this.fear > 0) horizon *= 0.65; // panikte ileriyi iyi görmez
+
     // Ne kadar daha kum altında kalınacak: sonrası için yüzeydeki engellere bakılır
     const deep = !body.under ? 0 : c.diving ? Math.max(RISE, c.breath * DIVE.breath - 0.6) : RISE;
 
     // Aday yayların her birini ileri sar: çarpana dek geçen süre ve yol üstündeki tuz
-    this.greed = out ? 0 : 1; // kenarda önce içeri döner
+    this.greed = out || this.fear > 0 ? 0 : 1; // kenarda önce içeri döner
     let best = want;
     let bestClear = this.arc(body, world, want, horizon, deep);
     let bestCost = this.cost(want, want, bestClear, horizon);

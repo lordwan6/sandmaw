@@ -4,7 +4,7 @@
 // Hız ve süreler yarıçapla ölçeklenir: V = √(g·r), T = √(r/g). Dev gövdenin kumu ağır düşer.
 import * as THREE from 'three';
 import { WORLD } from '../config.js';
-import { atmosphereGLSL, glf, SUN_COLOR, SUN_INTENSITY } from './atmosphere.js';
+import { arenaUniform, atmosphereGLSL, glf, SUN_COLOR, SUN_INTENSITY } from './atmosphere.js';
 import { heightGLSL } from './bake.js';
 import { LINE } from './burrow.js';
 import { WIDTH, taper } from './trails.js';
@@ -79,13 +79,14 @@ export function createDust({ scene, heightfield, land, tex, burrow, shock, arena
       uAtlas: { value: tex.dust },
       uNoise: { value: tex.noise },
       uTime: { value: 0 },
+      uKkArena: arenaUniform,
       uClear: { value: new THREE.Vector4(60, 120, 0.1, 0.5) },
       uSun: { value: new THREE.Color().copy(SUN_COLOR).multiplyScalar(SUN_INTENSITY) },
     },
     vertexShader: /* glsl */ `
 #include <common>
 ${heightGLSL(heightfield)}
-${atmosphereGLSL(arenaRadius)}
+${atmosphereGLSL()}
 attribute vec4 aPos;
 attribute vec4 aVel;
 attribute vec4 aProp; // boyut, büyüme, tür + tohum, alfa
@@ -678,11 +679,11 @@ void main() {
   }
 
   let known = [];
-  function burst(x, y, z, strength, dirX = 0, dirZ = 0) {
+  function burst(x, y, z, strength, dirX = 0, dirZ = 0, size = 0) {
     const s = Math.max(0.05, Math.min(1.5, strength));
     // Patlamanın boyu, en yakın yaratığın boyuna uyar
-    let r = 8;
-    let best = 60;
+    let r = size || 8;
+    let best = size ? 0 : 60;
     for (let i = 0; i < known.length; i++) {
       const d = len2(known[i].x - x, known[i].z - z);
       if (d < best) {

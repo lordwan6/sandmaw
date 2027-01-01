@@ -1,3 +1,5 @@
+import { settings } from './settings.js';
+
 // Yön (sağ/sol), dal/çık ve uzak bakış. Klavye, fare ve dokunma aynı -1..1 değerine iner.
 export function createInput(target) {
   const held = { left: false, right: false, far: false, boost: false };
@@ -7,6 +9,11 @@ export function createInput(target) {
   let dive = null; // 'toggle' | 1 | -1
   let roar = false;
   let active = false;
+  let touchBoost = false;
+  // Oyun kolu: her karede okunur
+  const pad = { turn: 0, boost: false, far: false, down: [] };
+  let pausePress = false;
+  let confirmPress = false;
 
   const HOLD = {
     KeyA: 'left', ArrowLeft: 'left',
@@ -43,7 +50,7 @@ export function createInput(target) {
     const u = (e.clientX / window.innerWidth) * 2 - 1;
     // Ortada küçük ölü bölge; ekranın ~%65'inde tam çekiş
     const a = Math.max(0, Math.abs(u) - 0.05) / 0.6;
-    pointer = Math.sign(u) * Math.min(1, a);
+    pointer = Math.sign(u) * Math.min(1, a * settings.steer);
     source = 'pointer';
   }
   function onPress(e) {
@@ -52,12 +59,42 @@ export function createInput(target) {
   }
   function release(e) {
     if (e.pointerType === 'mouse' && e.button === 0) press = false;
-    if (e.pointerType !== 'mouse') pointer = 0;
+    if (e.pointerType !== 'mouse' && e.target === target) pointer = 0; // düğmeden kalkan parmak yönü bozmasın
   }
   function reset() {
-    held.left = held.right = held.far = held.boost = press = false;
+    held.left = held.right = held.far = held.boost = press = touchBoost = false;
     pointer = 0;
     dive = null;
+  }
+
+  function poll() {
+    pausePress = confirmPress = false;
+    let found = null;
+    for (const p of navigator.getGamepads?.() ?? []) if (p?.connected && p.mapping === 'standard') found ??= p;
+    if (!found) {
+      pad.turn = 0;
+      pad.boost = pad.far = false;
+      return;
+    }
+    const { buttons, axes } = found;
+    const on = (i) => (buttons[i]?.value ?? 0) > 0.4 || !!buttons[i]?.pressed;
+    const hit = (i) => {
+      const was = pad.down[i];
+      pad.down[i] = on(i);
+      return pad.down[i] && !was;
+    };
+    const x = axes[0] ?? 0;
+    const stick = Math.sign(x) * Math.min(1, Math.max(0, Math.abs(x) - 0.14) / 0.76);
+    pad.turn = on(15) ? 1 : on(14) ? -1 : stick;
+    pad.boost = on(7) || on(5) || on(2);
+    pad.far = on(6) || on(4);
+    const a = hit(0);
+    const b = hit(1);
+    confirmPress = a;
+    pausePress = hit(9);
+    if (!active) return;
+    if (a) dive = 'toggle';
+    if (b) roar = true;
   }
 
   window.addEventListener('keydown', onKeyDown);
@@ -70,11 +107,21 @@ export function createInput(target) {
 
   return {
     reset,
+    poll,
+    get pausePress() { return pausePress; },
+    get confirmPress() { return confirmPress; },
+    requestRoar() {
+      if (active) roar = true;
+    },
+    holdBoost(on) {
+      touchBoost = on;
+    },
     setActive(on) {
       active = on;
       pointer = 0;
       press = false;
       dive = null;
+      roar = false;
     },
     requestDive() {
       dive = 'toggle';
@@ -93,13 +140,14 @@ export function createInput(target) {
       return d ?? 0;
     },
     get boost() {
-      return held.boost || press;
+      return held.boost || press || touchBoost || pad.boost;
     },
     get far() {
-      return held.far;
+      return held.far || pad.far;
     },
     get turn() {
       const keys = (held.right ? 1 : 0) - (held.left ? 1 : 0);
+      if (keys === 0 && pad.turn !== 0) return pad.turn;
       return source === 'keys' || keys !== 0 ? keys : pointer;
     },
   };

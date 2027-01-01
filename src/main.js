@@ -9,6 +9,8 @@ import { createUI } from './ui/index.js';
 import { createAudio } from './audio/index.js';
 import { createChaseCamera } from './camera.js';
 import { createInput } from './input.js';
+import { createProgress } from './progress.js';
+import { settings } from './settings.js';
 import { BOT_NAMES_EN, lang, t } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
@@ -51,12 +53,13 @@ async function start() {
     scene,
     heightfield,
     arenaRadius: WORLD.arenaRadius,
-    quality: params.get('kalite') === 'dusuk' ? 'low' : 'high',
+    quality: params.get('kalite') === 'dusuk' ? 'low' : settings.quality,
   });
   const sim = createSim({
     seed: params.has('tohum') ? Number(params.get('tohum')) : (Math.random() * 1e9) | 0,
     heightAt,
     arenaRadius: WORLD.arenaRadius,
+    lively: true,
     names: lang === 'en' ? BOT_NAMES_EN : undefined,
   });
   const creatures = await createCreatureView({
@@ -71,14 +74,21 @@ async function start() {
   const input = createInput(canvas);
   const audio = createAudio();
 
+  const progress = createProgress();
+
   let screen = 'menu'; // menu | game | death
+  let paused = false;
   let startedAt = 0;
   const lastSeen = { x: 0, y: 0, z: 0 };
 
   const ui = createUI({
     root: document.getElementById('arayuz'),
-    onPlay: ({ name, skin }) => {
+    progress,
+    onPlay: ({ name, skin, mode }) => {
       audio.unlock();
+      sim.start(mode);
+      progress.begin(mode);
+      roarWait = 0;
       sim.spawnPlayer({ name, skin });
       input.setActive(true);
       chase.cut();
@@ -88,8 +98,24 @@ async function start() {
     },
     onMute: (muted) => audio.setMuted(muted),
     onDive: () => input.requestDive(),
+    onRoar: () => input.requestRoar(),
+    onBoost: (on) => input.holdBoost(on),
+    onPause: (on) => {
+      paused = on;
+      input.setActive(!on && screen === 'game');
+      audio.pause(on);
+    },
     onMenu: () => {
+      if (screen === 'game') {
+        // Bırakılan sürüş de rekora sayılır
+        const me = byId(sim.state.playerId);
+        progress.end({ score: me?.score ?? 0 });
+        input.setActive(false);
+        setFar(false);
+      }
+      sim.leave();
       screen = 'menu';
+      sim.start('serbest');
     },
   });
 
@@ -106,7 +132,13 @@ async function start() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => {
+    resize();
+    if (paused) renderer.render(scene, camera); // tuval boyutu değişince silinir
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) ui.setPaused(true);
+  });
   resize();
 
   // Ekran kartının gerçek kare süresi ölçülür. Yalnızca FPS'e bakmak yanıltıcıdır:
@@ -201,7 +233,40 @@ async function start() {
     }
   }
 
+  // Sürüş bitti: çarpma, fırtına, süre ya da son kalan olma
+  function endRun(me, reason, killerName = '') {
+    screen = 'death';
+    input.setActive(false);
+    setFar(false);
+    const score = me?.score ?? 0;
+    // Kapanan fırtınada sıra, kaç rakibin ayakta kaldığıdır
+    const rank = !me ? 0 : sim.state.mode === 'firtina' ? sim.state.creatures.filter((c) => c.alive && c !== me).length + 1 : rankOf(me);
+    const kills = me?.kills ?? 0;
+    const seconds = sim.state.time - startedAt;
+    ui.showDeath({ score, rank, kills, seconds, killerName, reason, mode: sim.state.mode, field: sim.state.mode === 'firtina' ? sim.state.creatures.length : 0, ...progress.end({ score, rank }) });
+  }
+
+  // Püskürme: birkaç saniye üst üste fışkıran kum
+  const spouts = [];
+  function runSpouts(dt) {
+    for (let i = spouts.length - 1; i >= 0; i--) {
+      const s = spouts[i];
+      s.left -= dt;
+      s.next -= dt;
+      if (s.next <= 0) {
+        s.next = s.soft ? 0.7 : 0.16;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * (s.soft ? 30 : 16);
+        const x = s.x + Math.cos(a) * r;
+        const z = s.z + Math.sin(a) * r;
+        world.burst(x, heightAt(x, z), z, s.soft ? 0.3 : 1.5, 0, 0, s.soft ? 12 : 30);
+      }
+      if (s.left <= 0) spouts.splice(i, 1);
+    }
+  }
+
   function handleEvent(e, playerId) {
+    if (screen === 'game') progress.event(e, playerId);
     ui.event(e);
     audio.event(e, { player: byId(playerId) ?? null });
     if (e.type === 'slam' || e.type === 'breach') {
@@ -215,28 +280,26 @@ async function start() {
       world.burst(e.x, e.y, e.z, 1);
       quake(e, 0.9, playerId);
       if (e.id === playerId && screen === 'game') {
-        const me = sim.state.creatures.find((c) => c.id === e.id);
-        screen = 'death';
-        input.setActive(false);
-        setFar(false);
         chase.addShake(1);
-        ui.showDeath({
-          score: me?.score ?? 0,
-          rank: me ? rankOf(me) : 0,
-          kills: me?.kills ?? 0,
-          seconds: sim.state.time - startedAt,
-          killerName: e.killerName ?? '',
-          reason: e.reason,
-        });
+        endRun(sim.state.creatures.find((c) => c.id === e.id), e.reason, e.killerName);
       }
+    } else if (e.type === 'finish' && screen === 'game') {
+      endRun(byId(e.id), e.reason);
+    } else if (e.type === 'geyser-warn') {
+      spouts.push({ x: e.x, z: e.z, left: 8, next: 0, soft: true });
+    } else if (e.type === 'geyser') {
+      spouts.push({ x: e.x, z: e.z, left: 2.6, next: 0, soft: false });
+      quake(e, 1, playerId);
+    } else if (e.type === 'skim' && e.id === playerId) {
+      chase.addShake(0.3);
     }
   }
 
   const frameArgs = { camera, focus: { x: 0, z: 0 }, creatures: sim.state.creatures, time: 0, salt: null };
-  const uiArgs = { arenaRadius: WORLD.arenaRadius, fps: 60 };
+  const uiArgs = { arenaRadius: WORLD.arenaRadius, fps: 60, roar: 1 };
   const audioArgs = { player: null, camera, state: sim.state };
 
-  const simInput = { turn: 0, dive: 0, boost: false };
+  const simInput = { turn: 0, dive: 0, boost: false, roar: false };
   let farView = false;
   function setFar(on) {
     if (on === farView) return;
@@ -244,12 +307,13 @@ async function start() {
     ui.setFarView?.(on);
   }
 
-  // E: böğürme. Ses, ağız ve hafif sarsıntı; oynanışa etkisi yoktur
+  // E: böğürme. Ses, ağız ve hafif sarsıntı burada; kimin ürktüğüne simülasyon karar verir
   let roarWait = 0;
   function runRoar(dt, player, playing) {
     roarWait = Math.max(0, roarWait - dt);
     if (!input.takeRoar() || !playing || !player || roarWait > 0) return;
     roarWait = ROAR.cooldown;
+    simInput.roar = true; // sonraki adımda işlenir
     audio.event({ type: 'roar', id: player.id, x: player.x, y: player.y, z: player.z }, { player });
     creatures.roar?.(player.id);
     chase.addShake(0.42);
@@ -264,9 +328,13 @@ async function start() {
     simInput.boost = playing && input.boost;
     simInput.dive = playing ? input.takeDive(byId(playerId)?.diving ?? false) : 0;
     sim.step(dt, simInput);
+    simInput.roar = false;
     for (const e of sim.drainEvents()) handleEvent(e, playerId);
 
     runQuakes(dt);
+    runSpouts(dt);
+    if (screen === 'game') for (const goal of progress.tick(dt, byId(playerId))) ui.goalDone(goal);
+    world.setArena(state.arenaRadius);
 
     const player = byId(state.playerId);
     runRoar(dt, player, playing);
@@ -297,6 +365,8 @@ async function start() {
     world.update(dt, frameArgs);
 
     uiArgs.fps = fps;
+    uiArgs.arenaRadius = state.arenaRadius;
+    uiArgs.roar = 1 - roarWait / ROAR.cooldown;
     ui.update(dt, state, uiArgs);
     audioArgs.player = player ?? null;
     audioArgs.state = state;
@@ -311,12 +381,16 @@ async function start() {
   renderer.setAnimationLoop((now) => {
     const raw = Math.max(0, (now - last) / 1000);
     last = now;
+    input.poll();
+    if (input.pausePress && screen === 'game') ui.setPaused(!paused);
+    else if (input.confirmPress && (paused || screen !== 'game')) ui.confirm();
+    if (paused) return;
     adapt(raw);
     step(Math.min(raw, 0.05));
   });
 
   // Geliştirme ve otomatik testler için
-  window.__sandmaw = { sim, renderer, scene, camera, world, step, input, get fps() { return fps; }, get ratio() { return ratio; }, get gpuMs() { return gpuMs; }, get screen() { return screen; } };
+  window.__sandmaw = { sim, ui, progress, renderer, scene, camera, world, step, input, get fps() { return fps; }, get ratio() { return ratio; }, get gpuMs() { return gpuMs; }, get screen() { return screen; } };
   loading.classList.add('bitti');
   setTimeout(() => loading.remove(), 800);
 }

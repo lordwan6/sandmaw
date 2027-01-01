@@ -32,7 +32,16 @@ export const CREATURE = {
 };
 
 // Hızlanma (Shift / farenin sol tuşu): dayanıklılık bitince soluklanır
-export const ROAR = { cooldown: 5, length: 3.2 }; // s, E tuşu: böğürme
+// E tuşu: böğürme. Menzildeki, senden çok iri olmayan solucanlar ürker, dalmış olan yüzeye fırlar.
+// range m, brave: bu kütle oranının üstündekiler aldırmaz, fear s
+export const ROAR = { cooldown: 7, length: 3.2, range: 330, brave: 1.35, fear: 3 };
+
+// Oyun türleri. seconds: süre sınırı; closing: fırtına kapanır, ölen geri gelmez. Yarıçap önce radius'a, sonra end'e iner
+export const MODES = {
+  serbest: { id: 'serbest' },
+  sure: { id: 'sure', seconds: 180 },
+  firtina: { id: 'firtina', closing: { calm: 20, over: 280, radius: 230, end: 110, endOver: 70 } },
+};
 
 export const BOOST = {
   speed: 1.55, // hız çarpanı
@@ -57,6 +66,7 @@ export const SALT = {
 };
 
 // Renk takımları: kabuk, kabuk vurgusu, karın, kristal/göz ışıması
+// 'need': açılması için tamamlanacak hedef sayısı. Kilitli olanlar sonda durur; botlar yalnız açıkları giyer.
 export const SKINS = [
   { id: 'arduvaz', name: 'Arduvaz', shell: 0x2f4a52, trim: 0x7d6a4a, belly: 0xb9a384, glow: 0xffa53a },
   { id: 'pas', name: 'Pas', shell: 0x6b2f1f, trim: 0x2a1a17, belly: 0xc7a07a, glow: 0x59e0d0 },
@@ -64,4 +74,8 @@ export const SKINS = [
   { id: 'obsidyen', name: 'Obsidyen', shell: 0x1c1a22, trim: 0x4b3b63, belly: 0x5d5360, glow: 0xb07bff },
   { id: 'yosun', name: 'Yosun', shell: 0x46512f, trim: 0x8a7433, belly: 0xa89a72, glow: 0xc9ff5e },
   { id: 'bakir', name: 'Bakır', shell: 0x8a4f2b, trim: 0x2f6b62, belly: 0xcbb08a, glow: 0x6fd3ff },
+  { id: 'kor', name: 'Kor', shell: 0x3b1613, trim: 0xb8481f, belly: 0x9a6a50, glow: 0xff6a2a, need: 3 },
+  { id: 'sedef', name: 'Sedef', shell: 0xcfcac0, trim: 0x5f8a92, belly: 0xd9bfae, glow: 0x9fe8ff, need: 8 },
+  { id: 'altin', name: 'Altın', shell: 0xa87a26, trim: 0x33240f, belly: 0xd8bd84, glow: 0xffe27a, need: 14 },
 ];
+export const FREE_SKINS = SKINS.filter((s) => !s.need).length;

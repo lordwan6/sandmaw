@@ -105,7 +105,7 @@
 
 .kk-wordmark {
   display: block;
-  width: min(84vw, calc(980 * var(--u)), calc((100vh - 300 * var(--u)) * 2.5));
+  width: min(84vw, calc(980 * var(--u)), calc((100vh - 352 * var(--u)) * 2.5));
   overflow: visible;
 }
 
@@ -214,8 +214,8 @@
 
 .kk-skin-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: calc(8 * var(--u));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: calc(4 * var(--u));
 }
 
 .kk-skin {
@@ -261,6 +261,20 @@
   stroke-width: 4;
 }
 
+.kk-skin-name {
+  font-size: max(11px, calc(13 * var(--u)));
+  white-space: nowrap;
+}
+
+.kk-skin.is-locked {
+  cursor: not-allowed;
+}
+
+.kk-skin.is-locked .kk-plate,
+.kk-prize.is-locked .kk-plate {
+  opacity: 0.38;
+}
+
 .kk-skin:hover {
   color: var(--kemik);
 }
@@ -301,6 +315,66 @@
   grid-column: 1 / -1;
   text-align: center;
   text-wrap: balance;
+}
+
+/* Tür seçimi ve pano bağlantıları, kumaşın üst sırası */
+.kk-deck-top {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: calc(8 * var(--u)) calc(28 * var(--u));
+}
+
+.kk-mode-row,
+.kk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--u));
+}
+
+.kk-mode,
+.kk-chip {
+  position: relative;
+  padding: calc(5 * var(--u)) calc(13 * var(--u));
+  border-radius: calc(4 * var(--u)) calc(13 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  background: var(--civit-koyu);
+  cursor: pointer;
+}
+
+.kk-mode strong {
+  display: block;
+  font-weight: 700;
+}
+
+.kk-mode span {
+  color: var(--kemik-soluk);
+  font-size: max(11px, calc(13 * var(--u)));
+}
+
+:is(.kk-mode, .kk-chip):hover {
+  background: #35438a;
+}
+
+:is(.kk-mode, .kk-chip):has(:checked) {
+  background: var(--kemik);
+  color: var(--civit-koyu);
+}
+
+.kk-mode:has(:checked) span {
+  color: #4d5484;
+}
+
+:is(.kk-mode, .kk-chip):has(:focus-visible) {
+  outline: 3px solid var(--kemik);
+  outline-offset: 3px;
+}
+
+.kk-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(16 * var(--u));
 }
 
 /* ------------------------------------------------------------ oyun içi */
@@ -453,7 +527,7 @@
   margin-top: calc(4 * var(--u));
 }
 
-.kk[data-screen='game'] .is-quiet:not(:hover, :focus-within) {
+.kk[data-screen='game']:not(.is-paused) .is-quiet:not(:hover, :focus-within) {
   opacity: 0.35;
 }
 
@@ -884,6 +958,286 @@
   background: var(--firtina);
 }
 
+/* Süreli türlerin sayacı: üst kenarın ortasından sarkar */
+.kk-clock {
+  display: none;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: baseline;
+  gap: calc(8 * var(--u));
+  padding-inline: calc(20 * var(--u));
+  white-space: nowrap;
+}
+
+.kk.has-clock .kk-clock {
+  display: flex;
+}
+
+.kk.has-clock .kk-top {
+  top: calc(64 * var(--u));
+}
+
+.kk-clock-value {
+  font: 400 calc(31 * var(--u)) / 1 var(--display);
+}
+
+.kk-clock.is-hurry .kk-clock-value {
+  color: color-mix(in oklab, var(--glow) 80%, white);
+}
+
+/* Böğürme: dolarken soluk zemin üstünde ilerleyen şerit */
+.kk-roar,
+.kk-boost {
+  position: relative;
+  min-width: calc(84 * var(--u));
+  overflow: hidden;
+}
+
+.kk-roar-fill {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(4 * var(--u));
+  background: var(--glow);
+  transform-origin: left;
+}
+
+.kk:not([data-screen='game']) :is(.kk-roar, .kk-boost, .kk-pause-button),
+.kk.is-paused :is(.kk-roar, .kk-boost, .kk-pause-button) {
+  display: none;
+}
+
+@media not (pointer: coarse) {
+  .kk .kk-boost {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ hedefler, duraklatma, pano */
+
+.kk-goals {
+  width: 100%;
+  display: grid;
+  gap: calc(9 * var(--u));
+}
+
+.kk-goal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(3 * var(--u)) calc(12 * var(--u));
+}
+
+.kk-goal-bar {
+  flex: 0 0 100%;
+  height: calc(4 * var(--u));
+  background: var(--civit-koyu);
+  overflow: hidden;
+}
+
+.kk-goal-fill {
+  display: block;
+  height: 100%;
+  background: var(--glow);
+  transform-origin: left;
+}
+
+.kk-goal.is-done .kk-goal-text {
+  color: color-mix(in oklab, var(--glow) 75%, white);
+  font-weight: 700;
+}
+
+.kk-death-slab .kk-goals {
+  margin-top: calc(18 * var(--u));
+}
+
+.kk-death-slab .kk-links {
+  margin-top: calc(18 * var(--u));
+}
+
+.kk-death-line {
+  width: 100%;
+}
+
+.kk-death-mode {
+  margin-left: auto;
+}
+
+.kk-death-best {
+  min-height: 1.35em;
+}
+
+.kk-death-best.is-record {
+  color: color-mix(in oklab, var(--glow) 75%, white);
+  font-weight: 700;
+}
+
+.kk-pause {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: rgb(20 27 66 / 0.35);
+}
+
+.kk.is-paused .kk-pause {
+  display: block;
+}
+
+.kk.is-paused .kk-game {
+  display: none;
+}
+
+.kk-panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(16 * var(--u));
+  background: rgb(20 27 66 / 0.62);
+  pointer-events: auto;
+}
+
+.kk-panel-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, calc(620 * var(--u)));
+  height: min(100%, calc(600 * var(--u)));
+  padding: calc(24 * var(--u)) calc(34 * var(--u)) calc(22 * var(--u));
+  background: var(--civit);
+  border-radius: calc(8 * var(--u)) calc(38 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u));
+  box-shadow: 0 calc(6 * var(--u)) 0 var(--civit-koyu);
+}
+
+.kk-panel-box::before {
+  content: '';
+  position: absolute;
+  inset: calc(7 * var(--u));
+  border: 2px dashed var(--bronz);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.kk-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--u)) calc(18 * var(--u));
+}
+
+.kk-tab {
+  padding: calc(4 * var(--u)) 0;
+  border: 0;
+  border-bottom: calc(3 * var(--u)) solid transparent;
+  background: none;
+  color: var(--kemik-soluk);
+  cursor: pointer;
+}
+
+.kk-tab:hover {
+  color: var(--kemik);
+}
+
+.kk-tab[aria-pressed='true'] {
+  border-color: var(--glow);
+  color: var(--kemik);
+}
+
+.kk-panel-title {
+  margin-top: calc(12 * var(--u));
+  font: 400 calc(42 * var(--u)) / 1 var(--display);
+}
+
+.kk-panel-body {
+  flex: 1;
+  min-height: 0;
+  margin: calc(12 * var(--u)) 0 calc(16 * var(--u));
+  padding-right: calc(8 * var(--u));
+  overflow-y: auto;
+  scrollbar-color: var(--bronz) transparent;
+}
+
+.kk-panel-body > * + * {
+  margin-top: calc(14 * var(--u));
+}
+
+.kk-panel-body .kk-facts {
+  margin-top: calc(4 * var(--u));
+}
+
+.kk-panel-sub {
+  color: var(--kemik-soluk);
+}
+
+.kk-facts.is-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: calc(34 * var(--u));
+}
+
+.kk-prizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(14 * var(--u));
+}
+
+.kk-prize {
+  display: grid;
+  justify-items: center;
+}
+
+.kk-keys > div {
+  display: grid;
+  grid-template-columns: calc(92 * var(--u)) 1fr;
+  align-items: baseline;
+  gap: calc(12 * var(--u));
+  padding: calc(4 * var(--u)) 0;
+}
+
+.kk-keys kbd {
+  display: inline-block;
+  margin-right: calc(4 * var(--u));
+  padding: calc(1 * var(--u)) calc(9 * var(--u));
+  background: var(--kemik);
+  color: var(--civit-koyu);
+  border-radius: calc(3 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  font: inherit;
+}
+
+.kk-rules {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.kk-rules li + li {
+  margin-top: calc(6 * var(--u));
+}
+
+.kk-rules li::marker {
+  color: var(--bronz);
+}
+
+.kk-setting legend,
+.kk-setting > label {
+  display: block;
+  margin-bottom: calc(6 * var(--u));
+}
+
+.kk-slide {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+}
+
+.kk-slide input {
+  width: calc(240 * var(--u));
+  accent-color: var(--bronz);
+}
+
+.kk-panel-close {
+  align-self: flex-start;
+  height: calc(50 * var(--u));
+  font-size: calc(28 * var(--u));
+}
+
 /* ------------------------------------------------------------ ölüm ekranı */
 
 .kk-death-slab {
@@ -1047,7 +1401,7 @@
   pointer-events: auto;
 }
 
-.kk[data-screen='game'] .kk-volume {
+.kk[data-screen='game']:not(.is-paused) .kk-volume {
   display: none;
 }
 
@@ -1079,7 +1433,7 @@
 }
 
 /* Menüde ve ölüm ekranında alt sol köşe doludur; ses düğmesi sağ üste geçer. */
-.kk:not([data-screen='game']) .kk-corner {
+.kk:is(:not([data-screen='game']), .is-paused) .kk-corner {
   inset: calc(20 * var(--u)) calc(24 * var(--u)) auto auto;
   flex-direction: row-reverse;
 }
@@ -1107,7 +1461,7 @@
     animation: kk-surface 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) calc(0.62s + var(--i) * 28ms) backwards;
   }
 
-  .kk[data-screen='death'] .kk-death-slab {
+  :is(.kk[data-screen='death'] .kk-death, .kk.is-paused .kk-pause) .kk-death-slab {
     animation: kk-slab 0.34s cubic-bezier(0.16, 0.9, 0.3, 1);
   }
 
@@ -1153,7 +1507,7 @@
   }
 
   .kk-wordmark {
-    width: min(90vw, calc((100vh - 330 * var(--u)) * 2.5));
+    width: min(90vw, calc((100vh - 430 * var(--u)) * 2.5));
   }
 
   .kk-score {
@@ -1200,9 +1554,22 @@
   .kk-top {
     top: calc(150 * var(--u));
   }
+
+  .kk-clock {
+    top: calc(100 * var(--u));
+    border-radius: calc(4 * var(--u)) calc(13 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  }
+
+  .kk.has-clock .kk-top {
+    top: calc(158 * var(--u));
+  }
 }
 
 @media (max-width: 520px) {
+  .kk-panel-box {
+    padding-inline: calc(24 * var(--u));
+  }
+
   .kk-skin-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

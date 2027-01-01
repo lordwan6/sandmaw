@@ -3,7 +3,7 @@
 // ufalanır; hareket köşe gölgelendiricisinde "çarpma anı"ndan hesaplanır, CPU yalnız değmeyi yoklar.
 import * as THREE from 'three';
 import { WORLD } from '../config.js';
-import { atmosphereGLSL, glf, SUN_COLOR, SUN_INTENSITY } from './atmosphere.js';
+import { arenaUniform, atmosphereGLSL, glf, SUN_COLOR, SUN_INTENSITY } from './atmosphere.js';
 import { heightGLSL } from './bake.js';
 import { shockGLSL } from './shock.js';
 import { WIDTH, taper } from './trails.js';
@@ -463,13 +463,14 @@ float quakeAt(vec2 p) { float w; return uShocks > 0 ? kkShock(p, w).x : 0.0; }
     uniforms: {
       uHeight: { value: land.height },
       uTime: time,
+      uKkArena: arenaUniform,
       uFlock: { value: flock },
       uSun: { value: new THREE.Color().copy(SUN_COLOR).multiplyScalar(SUN_INTENSITY / Math.PI) },
     },
     vertexShader: /* glsl */ `
 #include <common>
 ${heightGLSL(heightfield)}
-${atmosphereGLSL(arenaRadius)}
+${atmosphereGLSL()}
 attribute float aWing;
 attribute vec4 aSeed;
 uniform vec4 uFlock[${FLOCKS}];
@@ -514,7 +515,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
 }`,
     fragmentShader: /* glsl */ `
-${atmosphereGLSL(arenaRadius)}
+${atmosphereGLSL()}
 uniform vec3 uSun;
 varying vec3 vP;
 varying vec4 vFog;

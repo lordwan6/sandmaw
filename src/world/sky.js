@@ -1,7 +1,7 @@
 // Gökyüzü: alçak güneş, toz bantları ve ufuktan ufka uzanan gezegen halkası.
 // Fırtına duvarı: arena kenarında iki katmanlı, akan, yumuşak kum perdesi.
 import * as THREE from 'three';
-import { atmosphereGLSL, glf, v3, sunDirection } from './atmosphere.js';
+import { arenaUniform, atmosphereGLSL, glf, v3, sunDirection } from './atmosphere.js';
 import { heightGLSL } from './bake.js';
 
 export function createSky({ scene, tex, flash, arenaRadius }) {
@@ -24,7 +24,7 @@ export function createSky({ scene, tex, flash, arenaRadius }) {
     new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
   );
   const material = new THREE.ShaderMaterial({
-    uniforms: { uNoise: { value: tex.noise }, uTime: { value: 0 }, uFlash: { value: flash } },
+    uniforms: { uNoise: { value: tex.noise }, uTime: { value: 0 }, uFlash: { value: flash }, uKkArena: arenaUniform },
     vertexShader: /* glsl */ `
 varying vec3 vDir;
 void main() {
@@ -34,7 +34,7 @@ void main() {
 }`,
     fragmentShader: /* glsl */ `
 #include <common>
-${atmosphereGLSL(arenaRadius)}
+${atmosphereGLSL()}
 uniform sampler2D uNoise;
 uniform float uTime;
 uniform vec4 uFlash; // şimşek: yön xz, şiddet
@@ -239,31 +239,32 @@ void main() {
 export function createStormWall({ scene, heightfield, land, tex, flash, arenaRadius, high }) {
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 160, 1, true);
   const make = (offset, layer, H) => {
-    const R = arenaRadius + offset;
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uHeight: { value: land.height },
         uNoise: { value: tex.noise },
         uTime: { value: 0 },
         uFlash: { value: flash },
+        uKkArena: arenaUniform,
       },
       vertexShader: /* glsl */ `
 ${heightGLSL(heightfield)}
+uniform float uKkArena;
 varying vec3 vP;
 varying float vH;
 varying float vS;
 void main() {
-  vec2 c = position.xz * ${glf(R)};
+  vec2 c = position.xz * (uKkArena + ${glf(offset)});
   float g = kkHeight(c);
   float up = position.y + 0.5;
   vP = vec3(c.x, g - 14.0 + up * ${glf(H)}, c.y);
   vH = up;
-  vS = uv.x * ${glf(Math.PI * 2 * R)};
+  vS = uv.x;
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
 }`,
       fragmentShader: /* glsl */ `
 #include <common>
-${atmosphereGLSL(arenaRadius)}
+${atmosphereGLSL()}
 uniform sampler2D uNoise;
 uniform float uTime;
 uniform vec4 uFlash;
@@ -272,7 +273,7 @@ varying float vH;
 varying float vS;
 void main() {
   // Çevre boyunca tam sayıda döşeme: dikişsiz
-  float u = vS / ${glf(Math.PI * 2 * R)};
+  float u = vS;
   float y = vH * ${glf(H)};
   float dir = ${layer ? '1.0' : '-1.0'};
   vec2 a = vec2(u * ${layer ? '7.0' : '10.0'} + dir * uTime * 0.0016, y / 1900.0 - uTime * 0.0030);

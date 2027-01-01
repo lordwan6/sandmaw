@@ -2,7 +2,7 @@
 // Yükseklik, eğim ve "etkinlik" aynı GLSL ile hem köşede hem pikselde hesaplanır; CPU yalnız
 // altı yuvalık sabit havuzu ilerletir. Öndeki ince toz eteği burada, taneler dust.js'te çizilir.
 import * as THREE from 'three';
-import { atmosphereGLSL, SUN_COLOR, SUN_INTENSITY } from './atmosphere.js';
+import { arenaUniform, atmosphereGLSL, SUN_COLOR, SUN_INTENSITY } from './atmosphere.js';
 import { heightGLSL } from './bake.js';
 import { len2 } from './num.js';
 
@@ -143,12 +143,13 @@ export function createSkirt({ scene, heightfield, land, tex, shock, arenaRadius,
       uNoise: { value: tex.noise },
       uSun: { value: new THREE.Color().copy(SUN_COLOR).multiplyScalar(SUN_INTENSITY / Math.PI) },
       uTime: { value: 0 },
+      uKkArena: arenaUniform,
       ...shock.uniforms,
     },
     vertexShader: /* glsl */ `
 #include <common>
 ${heightGLSL(heightfield)}
-${atmosphereGLSL(arenaRadius)}
+${atmosphereGLSL()}
 ${shockGLSL}
 attribute float aSlot;
 uniform sampler2D uTerrain;

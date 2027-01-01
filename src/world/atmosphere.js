@@ -26,13 +26,17 @@ export const v3 = (v) => `vec3(${f(v.x ?? v.r)}, ${f(v.y ?? v.g)}, ${f(v.z ?? v.
 
 const hl = Math.hypot(sunDirection.x, sunDirection.z);
 
-export function atmosphereGLSL(arenaRadius = WORLD.arenaRadius) {
+// Arena yarıçapı canlıdır (kapanan fırtına). atmosphereGLSL kullanan her malzeme bunu uKkArena olarak verir.
+export const arenaUniform = { value: WORLD.arenaRadius };
+
+export function atmosphereGLSL(arena = 'uKkArena') {
   return /* glsl */ `
 #ifndef KK_ATMOSPHERE
 #define KK_ATMOSPHERE
 const vec3 KK_SUN = ${v3(sunDirection)};
 const vec2 KK_SUN_H = vec2(${f(sunDirection.x / hl)}, ${f(sunDirection.z / hl)});
-const float KK_ARENA = ${f(arenaRadius)};
+${arena === 'uKkArena' ? 'uniform float uKkArena;' : ''}
+#define KK_ARENA ${arena}
 
 // Yön -> gökyüzü rengi (güneş diski ve halka hariç). Ufkun altı ufuk rengine sabitlenir.
 vec3 kkSky(vec3 d) {
@@ -131,7 +135,7 @@ export function installFog(scene, arenaRadius) {
     uniform float fogNear;
     uniform float fogFar;
   #endif
-  ${atmosphereGLSL(arenaRadius)}
+  ${atmosphereGLSL('fogDensity')}
 #endif`;
   // Sis, ton eşlemeden ÖNCE (doğrusal uzayda) karışır
   C.opaque_fragment = saved.opaque_fragment + /* glsl */ `
@@ -148,7 +152,7 @@ export function installFog(scene, arenaRadius) {
     #endif
     gl_FragColor.rgb = mix( gl_FragColor.rgb, linearToOutputTexel( vec4( kkF.rgb, 1.0 ) ).rgb, kkF.a ); }
 #endif`;
-  scene.fog = new THREE.FogExp2(new THREE.Color(0.7, 0.5, 0.32), 0.0011);
+  scene.fog = new THREE.FogExp2(new THREE.Color(0.7, 0.5, 0.32), arenaRadius); // yoğunluk yuvası arena yarıçapını taşır
   return () => {
     Object.assign(C, saved);
     scene.fog = savedFog;

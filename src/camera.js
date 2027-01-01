@@ -1,5 +1,6 @@
 // Kamera: sürücünün arkasında takip; C basılıyken bütün yaratığı gösteren uzak açı; menüde yörünge.
 import * as THREE from 'three';
+import { settings } from './settings.js';
 
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -116,20 +117,21 @@ export function createChaseCamera({ camera, heightAt }) {
     dipSpeed += (-dip * 55 - dipSpeed * 6.5) * dt;
     dip += dipSpeed * dt;
     const close = 1 - k * 0.85;
+    const drop = dip * close * settings.shake;
     const strain = creature.strain ?? 0;
     const tremor = creature.airborne
       ? 0
       : 0.03 * (creature.speed / 40) * Math.sqrt(radius / 9) + strain * 0.06 + rush * 0.035;
-    const s = (shake * shake * 1.25 + tremor) * close;
+    const s = (shake * shake * 1.25 + tremor) * close * settings.shake;
     camera.position.set(
       pos.x + (Math.sin(clock * 21) + 0.5 * Math.sin(clock * 37 + 2)) * s * 0.5,
-      pos.y + (Math.sin(clock * 26 + 1.3) + 0.5 * Math.sin(clock * 43)) * s * 0.8 + dip * close,
+      pos.y + (Math.sin(clock * 26 + 1.3) + 0.5 * Math.sin(clock * 43)) * s * 0.8 + drop,
       pos.z + (Math.cos(clock * 23) + 0.5 * Math.sin(clock * 39 + 4)) * s * 0.5,
     );
     camera.up.set(0, 1, 0);
     camera.lookAt(look);
     const sway = Math.sin(clock * 0.8) * 0.01 + strain * Math.sin(clock * 2.4) * 0.028;
-    camera.rotateZ((sway - creature.turn * 0.05 + shake * shake * Math.sin(clock * 17) * 0.03) * close);
+    camera.rotateZ((sway - creature.turn * 0.05 + shake * shake * Math.sin(clock * 17) * 0.03 * settings.shake) * close);
 
     const fast = THREE.MathUtils.clamp((creature.speed - 32) / 18, 0, 1) + rush * 0.7;
     setFov(damp(camera.fov, THREE.MathUtils.lerp(NEAR.fov + fast * 9, FAR.fov, k), 6, dt));
@@ -153,7 +155,7 @@ export function createChaseCamera({ camera, heightAt }) {
     ready = true;
     far = 0;
     shake = Math.max(0, shake - dt * 1.2);
-    const s = shake * shake * 1.3;
+    const s = shake * shake * 1.3 * settings.shake;
     camera.position.set(
       pos.x + Math.sin(clock * 47) * s * 0.5,
       pos.y + Math.sin(clock * 61 + 1.3) * s,

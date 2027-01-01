@@ -1,7 +1,7 @@
 // Kum yüzeyi: odağı izleyen iç içe halkalar (clipmap) + kum malzemesi.
 import * as THREE from 'three';
 import { WORLD, SALT } from '../config.js';
-import { atmosphereGLSL, glf } from './atmosphere.js';
+import { arenaUniform, atmosphereGLSL, glf } from './atmosphere.js';
 import { heightGLSL, RIPPLE_COUNT, RIPPLE_SLOPE } from './bake.js';
 import { trailGLSL, trailDetailGLSL } from './trails.js';
 import { shockGLSL } from './shock.js';
@@ -86,7 +86,7 @@ void main() {
 
 const w = { x: Math.cos(WORLD.windAngle), z: Math.sin(WORLD.windAngle) };
 
-const fragmentShader = (hf, arenaRadius) => /* glsl */ `
+const fragmentShader = (hf) => /* glsl */ `
 #include <common>
 #include <packing>
 #include <lights_pars_begin>
@@ -95,7 +95,7 @@ ${heightGLSL(hf)}
 ${trailGLSL}
 ${shockGLSL}
 ${trailDetailGLSL}
-${atmosphereGLSL(arenaRadius)}
+${atmosphereGLSL()}
 uniform sampler2D uTerrain;
 uniform sampler2D uRelief;
 uniform sampler2D uCrust;
@@ -491,7 +491,7 @@ export function createTerrain({ scene, heightfield, tex, land, trails, salt, sho
   const focus = new THREE.Vector2();
   const material = new THREE.ShaderMaterial({
     vertexShader: vertexShader(heightfield),
-    fragmentShader: fragmentShader(heightfield, arenaRadius),
+    fragmentShader: fragmentShader(heightfield),
     defines: high ? { KK_HIGH: 1 } : {},
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
@@ -504,6 +504,7 @@ export function createTerrain({ scene, heightfield, tex, land, trails, salt, sho
       uRelief: { value: land.relief },
       uTime: { value: 0 },
       uFlashV: { value: 0 },
+      uKkArena: arenaUniform,
       uFocus: { value: focus },
       uHalfN: { value: n / 2 },
       ...trails.uniforms,

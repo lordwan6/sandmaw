@@ -157,6 +157,35 @@ export const SKILL = {
   boostLast: [0.8, 2], // s
 };
 
+// Kıl payı geçiş: baş, bir gövdeye değmeden çok yakınından geçerse
+export const SKIM = {
+  gap: 1.15, // * yarıçap; çarpışma payının üstüne eklenen yakınlık
+  hold: 0.22, // s, en az bu kadar sürmeli
+  most: 1.3, // s, bitmese de bu kadar sürünce sayılır
+  again: 6, // s, aynı gövde bundan önce yeniden sayılmaz
+  chain: 7, // s, arka arkaya sıyırmalar bu süre içinde zincir olur
+  stamina: 0.3,
+  mass: 4, // * zincir (en çok 5)
+};
+
+export const SPOILS = {
+  streak: 12, // s, bu süre içindeki kırışlar art arda sayılır
+  streakMass: 10, // * art arda sayısı (ikinciden başlayarak)
+  crownMass: 50, // kum kralını kırınca
+  crownFrom: 200, // taç için gereken en az kütle
+};
+
+// Kızıltuz püskürmesi: önce kum kabarır, sonra damar yüzeye fışkırır
+export const GEYSER = {
+  first: [24, 38], // s
+  every: [55, 85], // s
+  warn: 9, // s
+  pour: 2.4, // s
+  stay: 18, // s, haritada işaretli kalır
+  radius: 45, // m
+  reach: 60, // m, bu yakınlığa gelen yetişmiş sayılır
+};
+
 // Hayvanın inadı (temper.js). Çekiş, sürücünün dönüş yetkisinin payı olarak verilir
 export const TEMPER = {
   torque: 0.45, // en çok

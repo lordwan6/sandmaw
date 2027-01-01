@@ -1,7 +1,7 @@
 // Dünya modülü: gökyüzü, sis, ışık, kum, iz/deformasyon, toz ve fırtına duvarı.
 import * as THREE from 'three';
 import {
-  installFog, sunDirection, SUN_COLOR, SUN_INTENSITY, SKY_FILL, GROUND_FILL, FILL_INTENSITY,
+  arenaUniform, installFog, sunDirection, SUN_COLOR, SUN_INTENSITY, SKY_FILL, GROUND_FILL, FILL_INTENSITY,
 } from './atmosphere.js';
 import { createPass, bakeTextures, bakeTerrain } from './bake.js';
 import { createBurrow } from './burrow.js';
@@ -114,6 +114,12 @@ export function createWorld({ renderer, scene, heightfield, arenaRadius, quality
     terrain.caster.matrix.copy(m);
   }
 
+  // Fırtına duvarı ve sis kuşağı bu yarıçapa oturur
+  function setArena(radius) {
+    arenaUniform.value = radius;
+    scene.fog.density = radius;
+  }
+
   const noCreatures = [];
   let clock = 0;
   function update(dt, { camera, focus, creatures = noCreatures, time, salt: grid = null }) {
@@ -144,6 +150,7 @@ export function createWorld({ renderer, scene, heightfield, arenaRadius, quality
     sun,
     sunDirection: L,
     update,
+    setArena,
     get lightning() { return titans.level; }, // 0..1 anlık şimşek ışığı (ses için)
     burst: dust.burst,
     shock: shock.add, // (x, y, z, kuvvet 0..1, yarıçap): kumda ilerleyen halka dalga

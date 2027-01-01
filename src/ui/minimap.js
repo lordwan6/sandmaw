@@ -1,6 +1,7 @@
 // Yuvarlak mini harita. Oyuncu ortadadır ve baktığı yön hep yukarıdır:
 // haritada soldaki damar için sola, sağdaki için sağa çekilir.
 import { SKINS, WORLD } from '../config.js';
+import { GEYSER } from '../sim/tuning.js';
 import { hex } from './emblem.js';
 import { createSaltMap } from './saltmap.js';
 
@@ -133,6 +134,57 @@ export function createMinimap() {
     ctx.globalAlpha = 1;
   }
 
+  // Püskürme: kabarırken içe çekilen halkalar, fışkırınca dolu göz
+  function drawGeyser(g, px, time) {
+    const near = still?.matches ? 0.5 : (time * 0.8) % 1;
+    ctx.strokeStyle = SALT_MARK;
+    ctx.lineWidth = 2.2 * px;
+    ctx.beginPath();
+    ctx.arc(g.x, g.z, GEYSER.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.8 * near;
+    ctx.beginPath();
+    ctx.arc(g.x, g.z, GEYSER.radius * (g.phase === 'warn' ? 2.4 - 1.4 * near : 1 + 0.8 * near), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Kum kralının başı üstünde küçük taç; ekrana göre dik durur
+  function drawCrown(c, player, unit, r, scale, turn) {
+    const dx = (c.x - player.x) * scale;
+    const dz = (c.z - player.z) * scale;
+    const x = dx * Math.cos(turn) - dz * Math.sin(turn);
+    const y = dx * Math.sin(turn) + dz * Math.cos(turn);
+    if (Math.hypot(x, y) > r * 0.96) return;
+    ctx.setTransform(unit, 0, 0, unit, r + x, r + y - 9 * unit);
+    ctx.beginPath();
+    for (const [a, b] of [[-6, 3], [-7, -4], [-3, -1], [0, -6], [3, -1], [7, -4], [6, 3]]) ctx.lineTo(a, b);
+    ctx.closePath();
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = '#ffd36b';
+    ctx.fill();
+  }
+
+  // Görüş dışındaki şeyin yönünü kenarda gösteren ok
+  function drawArrow(x, z, s, color, player, unit, r, turn) {
+    ctx.setTransform(unit, 0, 0, unit, r, r);
+    ctx.rotate(Math.atan2(z - player.z, x - player.x) + turn);
+    ctx.translate(97, 0);
+    ctx.beginPath();
+    ctx.moveTo(s, 0);
+    ctx.lineTo(-s * 0.7, s);
+    ctx.lineTo(-s * 0.2, 0);
+    ctx.lineTo(-s * 0.7, -s);
+    ctx.closePath();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
   return {
     element: canvas,
     draw(state, player, arenaRadius, dt) {
@@ -176,6 +228,8 @@ export function createMinimap() {
       }
 
       drawStorm(player, arenaRadius);
+      const { geyser } = state;
+      if (geyser) drawGeyser(geyser, px, time);
 
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -212,22 +266,14 @@ export function createMinimap() {
       // Görüş dışındaki zengin damarların yönü
       for (const mark of marks) {
         const near = 1 - Math.min(1, (mark.distance - VIEW) / 900);
-        const s = 5 + 4 * near;
-        ctx.setTransform(unit, 0, 0, unit, r, r);
-        ctx.rotate(Math.atan2(mark.z - player.z, mark.x - player.x) + turn);
-        ctx.translate(97, 0);
-        ctx.beginPath();
-        ctx.moveTo(s, 0);
-        ctx.lineTo(-s * 0.7, s);
-        ctx.lineTo(-s * 0.2, 0);
-        ctx.lineTo(-s * 0.7, -s);
-        ctx.closePath();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-        ctx.fillStyle = SALT_MARK;
-        ctx.fill();
+        drawArrow(mark.x, mark.z, 5 + 4 * near, SALT_MARK, player, unit, r, turn);
       }
+      if (geyser && Math.hypot(geyser.x - player.x, geyser.z - player.z) > VIEW) {
+        const beat = still?.matches ? 1 : 1 + 0.25 * Math.sin(time * 7);
+        drawArrow(geyser.x, geyser.z, 10 * beat, '#ffd36b', player, unit, r, turn);
+      }
+      const king = state.crown >= 0 && state.creatures.find((c) => c.id === state.crown && c.alive);
+      if (king) drawCrown(king, player, unit, r, scale, turn);
     },
     dispose() {
       observer?.disconnect();

@@ -2,7 +2,7 @@
 // Kökten perdeler sarkar, karnının altında soluk bir fener sallanır. Çoğu zaman toza gömülüdürler;
 // kuru şimşek arkadan vurunca bir an bütün boylarıyla seçilirler. Arenaya teğet yürür, hiç yaklaşmazlar.
 import * as THREE from 'three';
-import { atmosphereGLSL, glf } from './atmosphere.js';
+import { arenaUniform, atmosphereGLSL, glf } from './atmosphere.js';
 import { len2 } from './num.js';
 
 const TITANS = [
@@ -180,6 +180,7 @@ export function createTitans({ scene, tex, arenaRadius }) {
   const swing = TITANS.map(() => new THREE.Vector4()); // fener salınımı x,z, karın yüksekliği, gövde salınımı
   const flash = new THREE.Vector4(1, 0, 0, 0); // yön xz, şiddet, tohum
   const shared = {
+    uKkArena: arenaUniform,
     uNoise: { value: tex.noise },
     uTime: { value: 0 },
     uFlash: { value: flash },
@@ -260,7 +261,7 @@ void main() {
     vertexShader,
     fragmentShader: /* glsl */ `
 #include <common>
-${atmosphereGLSL(arenaRadius)}
+${atmosphereGLSL()}
 uniform sampler2D uNoise;
 uniform float uTime;
 uniform vec4 uFlash;

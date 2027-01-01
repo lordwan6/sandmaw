@@ -1,7 +1,7 @@
 // Sandmaw arayüzü: menü, oyun göstergeleri, ölüm ekranı.
 // DOM yalnızca değer değişince yazılır; adlar her zaman textContent ile basılır.
 import './ui.css';
-import { BOOST, DIVE, SKINS } from '../config.js';
+import { BOOST, DIVE, MODES, SKINS } from '../config.js';
 import { lang, switchLang, t } from '../i18n.js';
 import { installDisplayFont } from './font.js';
 import { getVolume, setVolume } from '../audio/volume.js';
@@ -9,6 +9,9 @@ import { applySkin, createPlate, createWordmark, icon } from './emblem.js';
 import { createChains } from './chains.js';
 import { createHints } from './hints.js';
 import { createMinimap } from './minimap.js';
+import { el } from './dom.js';
+import { createPanels, goalRow, MODE_TEXT, TABS } from './panels.js';
+import { settings } from '../settings.js';
 
 const NAME_LIMIT = 16;
 const DEFAULT_NAME = t('Çapacı');
@@ -19,7 +22,7 @@ const FEED_SECONDS = 6;
 const QUIET_AFTER = 6; // s, değişmeyen pano bundan sonra solar
 const GIANT = { ratio: 1.5, range: 250 }; // bu kadar iri ve bu kadar yakın (m) olan kenarı karartır
 const DEATH_GUARD = 700; // ms, ölürken basılan Boşluk/Enter yeni oyun başlatmasın
-const STORE = { name: 'sandmaw.ad', skin: 'sandmaw.kabuk', muted: 'sandmaw.sessiz', hints: 'sandmaw.ipucu' };
+const STORE = { name: 'sandmaw.ad', skin: 'sandmaw.kabuk', muted: 'sandmaw.sessiz', hints: 'sandmaw.ipucu', mode: 'sandmaw.mod' };
 
 // ---------------------------------------------------------------- yardımcılar
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -44,13 +47,6 @@ function remember(key, value) {
   } catch {
     /* gizli pencere ya da kapalı depolama: hatırlamadan devam */
   }
-}
-
-function el(tag, className, ...children) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.append(...children);
-  return node;
 }
 
 // Aynı değeri ikinci kez yazmayan küçük bağlayıcılar.
@@ -87,13 +83,16 @@ function quietSlot(node) {
 }
 
 // ---------------------------------------------------------------- arayüz
-export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
+export function createUI({ root, onPlay, onMute, onDive, onBoost, onRoar, onMenu, onPause, muted, progress } = {}) {
   installDisplayFont();
   const host = root || document.body;
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
   let screen = '';
   let skin = clamp(parseInt(recall(STORE.skin), 10) || 0, 0, SKINS.length - 1);
+  if (!progress.unlocked(skin)) skin = 0;
+  let mode = MODES[recall(STORE.mode)] ? recall(STORE.mode) : 'serbest';
+  let paused = false;
   let isMuted = typeof muted === 'boolean' ? muted : recall(STORE.muted) === '1';
 
   // ---- menü
@@ -113,11 +112,14 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
 
   const skins = el('fieldset', 'kk-skins', el('legend', 'kk-label', t('Kabuğun')));
   const skinRow = el('div', 'kk-skin-row');
+  const skinOptions = [];
   const radios = SKINS.map((entry, index) => {
     const radio = el('input', 'kk-skin-radio');
     Object.assign(radio, { type: 'radio', name: 'kk-skin', value: String(index), checked: index === skin });
-    const option = el('label', 'kk-skin', radio, createPlate(), el('span', 'kk-skin-name', t(entry.name)));
+    const label = el('span', 'kk-skin-name');
+    const option = el('label', 'kk-skin', radio, createPlate(), label);
     applySkin(option, entry);
+    skinOptions.push({ entry, index, option, radio, label });
     radio.addEventListener('change', () => chooseSkin(index));
     skinRow.append(option);
     return radio;
@@ -126,9 +128,29 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
 
   const playButton = el('button', 'kk-play', t('Sür'));
   playButton.type = 'submit';
+  const modes = el('fieldset', 'kk-modes', el('legend', 'kk-label', t('Oyun türü')));
+  const modeRow = el('div', 'kk-mode-row');
+  for (const id of Object.keys(MODES)) {
+    const radio = el('input', 'kk-skin-radio');
+    Object.assign(radio, { type: 'radio', name: 'kk-mode', value: id, checked: id === mode });
+    radio.addEventListener('change', () => {
+      mode = id;
+      remember(STORE.mode, id);
+    });
+    modeRow.append(el('label', 'kk-mode', radio, el('strong', '', t(MODE_TEXT[id].name)), el('span', '', t(MODE_TEXT[id].note))));
+  }
+  modes.append(modeRow);
+  const panelLinks = () => Object.entries(TABS).map(([key, name]) => {
+    const button = el('button', 'kk-quiet', t(name));
+    button.type = 'button';
+    button.addEventListener('click', () => panels.open(key));
+    return button;
+  });
+
   const form = el(
     'form',
     'kk-deck',
+    el('div', 'kk-deck-top', modes, el('nav', 'kk-links', ...panelLinks())),
     el('div', 'kk-deck-name', nameLabel, nameInput),
     skins,
     playButton,
@@ -171,6 +193,11 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   });
   const board = el('section', 'kk-cloth kk-board', el('ol', 'kk-rows', ...boardRows.map((r) => r.row)));
   board.setAttribute('aria-label', t('En büyükler'));
+
+  // Süreli ve fırtınalı türde üstte asılı sayaç
+  const clockValue = el('strong', 'kk-clock-value');
+  const clockText = el('span', 'kk-soft');
+  const clock = el('section', 'kk-cloth kk-clock', clockValue, clockText);
 
   const map = createMinimap();
   const chains = createChains();
@@ -221,7 +248,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   // Yakındaki dev, bulunduğu yandan ekranın kenarını karartır
   const loomLeft = el('i', 'kk-loom');
   const loomRight = el('i', 'kk-loom is-right');
-  const game = el('section', 'kk-game', loomLeft, loomRight, stormEdge, score, feed, board, top, breath, map.element);
+  const game = el('section', 'kk-game', loomLeft, loomRight, stormEdge, score, feed, board, clock, top, breath, map.element);
   game.setAttribute('aria-label', t('Oyun göstergeleri'));
 
   // ---- ölüm ekranı
@@ -232,6 +259,9 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     const value = el('dd');
     return { value, node: el('div', '', el('dt', '', label), value) };
   };
+  const deathMode = el('span', 'kk-soft kk-death-mode');
+  const deathBest = el('p', 'kk-death-best');
+  const deathGoals = el('ol', 'kk-goals');
   const deathRank = fact(t('Sıra'));
   const deathKills = fact(t('Kırdığın solucan'));
   const deathTime = fact(t('Süre'));
@@ -246,12 +276,34 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
       'kk-death-slab',
       deathTitle,
       deathReason,
-      el('p', 'kk-death-line', deathScore, el('span', 'kk-soft', t('puan'))),
+      el('p', 'kk-death-line', deathScore, el('span', 'kk-soft', t('puan')), deathMode),
+      deathBest,
       el('dl', 'kk-facts', deathRank.node, deathKills.node, deathTime.node),
+      deathGoals,
       el('div', 'kk-death-actions', againButton, menuButton),
     ),
   );
   death.setAttribute('aria-label', t('Sonuç'));
+
+  // ---- duraklatma
+  const resumeButton = el('button', 'kk-play', t('Devam et'));
+  const quitButton = el('button', 'kk-quiet', t('Sürüşü bırak'));
+  resumeButton.type = quitButton.type = 'button';
+  const pauseGoals = el('ol', 'kk-goals');
+  const pause = el(
+    'section',
+    'kk-pause',
+    el(
+      'div',
+      'kk-death-slab',
+      el('h2', 'kk-death-title', t('Durakladı')),
+      el('p', 'kk-death-reason', t('Solucan bekliyor. Sırtından inme.')),
+      pauseGoals,
+      el('div', 'kk-death-actions', resumeButton, quitButton),
+      el('nav', 'kk-links', ...panelLinks()),
+    ),
+  );
+  pause.setAttribute('aria-label', t('Durakladı'));
 
   // ---- ses ve FPS
   const muteButton = el('button', 'kk-mute');
@@ -272,9 +324,25 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     remember(STORE.name, cleanName(nameInput.value));
     switchLang();
   });
-  const corner = el('div', 'kk-corner', muteButton, volumeBox, langButton, fpsNode);
+  const pauseButton = el('button', 'kk-mute kk-pause-button', icon('pause'));
+  pauseButton.type = 'button';
+  pauseButton.title = `${t('Duraklat')} (Esc)`;
+  pauseButton.setAttribute('aria-label', t('Duraklat'));
+  // Böğürme düğmesi dolum göstergesidir; hızlanma düğmesi yalnız dokunmatikte görünür
+  const roarFill = el('i', 'kk-roar-fill');
+  const roarButton = el('button', 'kk-dive kk-roar', roarFill, el('span', 'kk-dive-label', t('Böğür')), el('span', 'kk-dive-key', 'E'));
+  const boostButton = el('button', 'kk-dive kk-boost', el('span', 'kk-dive-label', t('Hızlan')));
+  roarButton.type = boostButton.type = 'button';
+  const corner = el('div', 'kk-corner', muteButton, volumeBox, pauseButton, roarButton, boostButton, langButton, fpsNode);
 
-  const ui = el('div', 'kk', game, menu, death, corner);
+  const panels = createPanels({
+    progress,
+    whole,
+    duration,
+    onReload: () => location.reload(),
+    onChange: () => set.fps(''),
+  });
+  const ui = el('div', 'kk', game, menu, death, pause, corner, panels.element);
   host.append(ui);
 
   // ---- durum
@@ -303,9 +371,15 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     buckOn: classSlot(buckLabel, 'is-on'),
     buckRight: classSlot(buckLabel, 'is-right'),
     tense: classSlot(breath, 'is-tense'),
+    clock: textSlot(clockValue),
+    clockText: textSlot(clockText),
+    clockHurry: classSlot(clock, 'is-hurry'),
+    timed: classSlot(ui, 'has-clock'),
+    roarReady: classSlot(roarButton, 'is-off'),
+    paused: classSlot(ui, 'is-paused'),
   };
   const quiet = { score: quietSlot(score), board: quietSlot(board), corner: quietSlot(corner) };
-  const panels = Object.values(quiet);
+  const cloths = Object.values(quiet);
   let playerId = -1;
   let eaten = 0;
   let crowd = 0; // hayattaki yaratık sayısı ("3 / 14" için)
@@ -319,6 +393,8 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   let stormLevel = -1;
   let breathLevel = -1;
   let staminaLevel = -1;
+  let roarLevel = -1;
+  let wasRiding = false; // kum kralı olduğu bir kez söylenir
   let shownAt = 0;
   let scoreKey = '';
   let boardKey = '';
@@ -333,6 +409,30 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     skin = index;
     applySkin(ui, SKINS[index]);
     remember(STORE.skin, String(index));
+  }
+
+  // Kilitli kabuk soluk durur, altında kaç hedef istediği yazar
+  function refreshSkins() {
+    for (const { entry, index, option, radio, label } of skinOptions) {
+      const locked = !progress.unlocked(index);
+      radio.disabled = locked;
+      option.classList.toggle('is-locked', locked);
+      label.textContent = locked ? t('{0} hedef', entry.need) : t(entry.name);
+      option.title = locked ? t('{0}: {1} hedef tamamlayınca açılır', t(entry.name), entry.need) : '';
+    }
+  }
+
+  function setPaused(on) {
+    if (on === paused || (on && screen !== 'game')) return;
+    paused = on;
+    if (on) {
+      pauseGoals.replaceChildren(...progress.list().map(goalRow));
+      set.far(false);
+    } else panels.close();
+    set.paused(on);
+    if (on) resumeButton.focus({ preventScroll: true });
+    else document.activeElement?.blur?.();
+    onPause?.(on);
   }
 
   function setMuted(value, notify) {
@@ -358,10 +458,17 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     nameInput.value = name;
     remember(STORE.name, name);
     document.activeElement?.blur?.();
-    onPlay?.({ name: name || DEFAULT_NAME, skin });
+    onPlay?.({ name: name || DEFAULT_NAME, skin, mode });
   }
 
+  // Haberler üst üste binmez: sırayla gösterilir
+  const news = [];
   function say(text, seconds) {
+    if (noticeLeft > 0.7) {
+      if (news.length < 4) news.push([text, seconds]);
+      noticeLeft = Math.min(noticeLeft, 1.1);
+      return;
+    }
     set.notice(text);
     set.noticeOn(true);
     noticeLeft = seconds;
@@ -390,6 +497,8 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   function clearRun() {
     eaten = 0;
     airTime = lastAirTime = noticeLeft = 0;
+    news.length = 0;
+    wasRiding = false;
     set.eaten('0');
     set.noticeOn(false);
     set.borderOn(false);
@@ -400,7 +509,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     set.tense(false);
     chains.set(0);
     calmLoom();
-    for (const panel of panels) panel.wake();
+    for (const cloth of cloths) cloth.wake();
     for (const entry of feedItems.splice(0)) entry.item.remove();
     boardClock = mapClock = 0;
   }
@@ -454,7 +563,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
       scoreKey = now;
       quiet.score.wake();
     }
-    for (const panel of panels) panel.tick(dt);
+    for (const cloth of cloths) cloth.tick(dt);
   }
 
   // Hayvan bir yana çekiyorsa: titreyen halat ve karşı çekilecek yan
@@ -533,6 +642,30 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     if (near) set.border(t('Fırtınaya {0} m', Math.max(5, Math.ceil(left / 5) * 5)));
   }
 
+  function refreshClock(state) {
+    const timed = state.mode === 'sure';
+    set.timed(timed || state.mode === 'firtina');
+    if (timed) {
+      const s = Math.ceil(state.left);
+      set.clock(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+      set.clockText(t('kaldı'));
+      set.clockHurry(s <= 20);
+    } else if (state.mode === 'firtina') {
+      set.clock(String(state.rivals));
+      set.clockText(t('rakip, arena {0} m', Math.round(state.arenaRadius / 10) * 10));
+      set.clockHurry(state.rivals <= 1);
+    }
+  }
+
+  function refreshRoar(ready) {
+    const level = Math.round(clamp(ready, 0, 1) * 50) / 50;
+    if (level === roarLevel) return;
+    roarLevel = level;
+    roarFill.style.transform = `scaleX(${level})`;
+    set.roarReady(level < 1);
+    quiet.corner.wake();
+  }
+
   function refreshStamina(player) {
     const amount = clamp(player.stamina ?? 1, 0, 1);
     const level = Math.round(amount * 100);
@@ -606,8 +739,29 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
     onDive?.();
   });
 
+  resumeButton.addEventListener('click', () => setPaused(false));
+  quitButton.addEventListener('click', () => {
+    setPaused(false);
+    api.showMenu();
+    onMenu?.();
+  });
+  pauseButton.addEventListener('click', () => setPaused(true));
+  roarButton.addEventListener('click', () => {
+    roarButton.blur();
+    onRoar?.();
+  });
+  boostButton.addEventListener('pointerdown', () => onBoost?.(true));
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) boostButton.addEventListener(type, () => onBoost?.(false));
+  boostButton.addEventListener('contextmenu', (event) => event.preventDefault());
+
   function onKey(event) {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.code === 'Escape' || (event.code === 'KeyP' && event.target !== nameInput)) {
+      if (panels.isOpen) panels.close();
+      else if (screen === 'game') setPaused(!paused);
+      return;
+    }
+    if (panels.isOpen) return;
     if (event.code === 'KeyM' && event.target !== nameInput) {
       setMuted(!isMuted, true);
       return;
@@ -629,6 +783,7 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
   window.addEventListener('keydown', onKey);
 
   chooseSkin(skin);
+  refreshSkins();
   setMuted(isMuted, false);
   if (isMuted) queueMicrotask(() => onMute?.(true));
   setStorm(0);
@@ -638,6 +793,8 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
 
     showMenu() {
       set.far(false);
+      set.timed(false);
+      refreshSkins();
       radios[skin].checked = true;
       setStorm(0);
       show('menu');
@@ -651,17 +808,29 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
       show('game');
     },
 
-    showDeath({ score: points = 0, rank = 0, kills = 0, seconds = 0, killerName = '', reason = 'body' } = {}) {
+    showDeath({ score: points = 0, rank = 0, kills = 0, seconds = 0, killerName = '', reason = 'body', mode: played = 'serbest', field = 0, earned = [], old = 0, record = false } = {}) {
+      setPaused(false);
       const byStorm = reason === 'storm';
-      deathTitle.textContent = byStorm ? t('Fırtına yuttu') : t('Kırıldın');
-      if (byStorm) deathReason.textContent = t('Arenanın dışında 4 saniyeden uzun kaldın.');
+      deathTitle.textContent = reason === 'time' ? t('Süre doldu') : reason === 'last' ? t('Son kalan sensin') : byStorm ? t('Fırtına yuttu') : t('Kırıldın');
+      if (reason === 'time') deathReason.textContent = t('Üç dakikanın sonuna kadar dayandın.');
+      else if (reason === 'last') deathReason.textContent = t('Bütün rakiplerin gitti, kum artık senin.');
+      else if (byStorm) deathReason.textContent = t('Arenanın dışında 4 saniyeden uzun kaldın.');
       else if (!killerName) deathReason.textContent = t('Bir solucana çarptın.');
       else if (reason === 'head') deathReason.textContent = t('{0} ile kafa kafaya çarpıştın.', killerName);
       else deathReason.textContent = t('{0} adlı solucanın gövdesine çarptın.', killerName);
       deathScore.textContent = whole(points);
-      deathRank.value.textContent = rank > 0 ? (crowd >= rank ? `${rank} / ${crowd}` : `${rank}.`) : '-';
+      deathRank.value.textContent = rank > 0 ? ((field || crowd) >= rank ? `${rank} / ${field || crowd}` : `${rank}.`) : '-';
       deathKills.value.textContent = whole(kills);
       deathTime.value.textContent = duration(seconds);
+      deathMode.textContent = played === 'serbest' ? '' : t(MODE_TEXT[played].name);
+      deathBest.textContent = record ? (old > 0 ? t('Yeni rekor! Eskisi {0} idi.', whole(old)) : t('İlk rekorun!')) : old > 0 ? t('Rekorun {0}', whole(old)) : '';
+      deathBest.classList.toggle('is-record', record);
+      const wonRows = earned.slice(-3).map((goal) => {
+        const row = goalRow({ ...goal, now: goal.need });
+        row.classList.add('is-done');
+        return row;
+      });
+      deathGoals.replaceChildren(...wonRows, ...progress.list().slice(0, 3 - wonRows.length).map((goal) => goalRow({ ...goal, now: 0 })));
       setStorm(0);
       set.far(false);
       show('death');
@@ -672,16 +841,35 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
       set.far(!!on && screen === 'game');
     },
 
-    update(dt, state, { arenaRadius = 1000, fps = 0 } = {}) {
+    setPaused,
+    get paused() {
+      return paused;
+    },
+
+    // Oyun kolunun onay düğmesi: ekranda ne varsa ana düğmesine basar
+    confirm() {
+      if (panels.isOpen) panels.close();
+      else if (paused) setPaused(false);
+      else if (screen !== 'game' && performance.now() - shownAt > DEATH_GUARD) play();
+    },
+
+    goalDone(goal) {
+      say(t('Hedef tamam: {0}', t(goal.text, goal.need)), 2.6);
+      for (const shell of goal.skins) say(t('Yeni kabuk açıldı: {0}', t(shell.name)), 2.6);
+    },
+
+    update(dt, state, { arenaRadius = 1000, fps = 0, roar = 1 } = {}) {
       const step = clamp(dt || 0, 0, 0.25);
       fpsClock -= step;
       if (fpsClock <= 0) {
         fpsClock = 0.5;
-        set.fps(fps > 0 ? `${Math.round(fps)} FPS` : '');
+        set.fps(fps > 0 && settings.fps ? `${Math.round(fps)} FPS` : '');
       }
       if (!state || screen !== 'game') return;
 
       playerId = state.playerId ?? -1;
+      refreshClock(state);
+      refreshRoar(roar);
       let player = null;
       for (const c of state.creatures) {
         if (c.id === playerId && c.alive) player = c;
@@ -722,7 +910,11 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
         set.borderOn(false);
       }
 
-      if (noticeLeft > 0 && (noticeLeft -= step) <= 0) set.noticeOn(false);
+      if (noticeLeft > 0 && (noticeLeft -= step) <= 0) {
+        set.noticeOn(false);
+        noticeLeft = 0;
+        if (news.length) say(...news.shift());
+      }
       for (let i = feedItems.length - 1; i >= 0; i--) {
         const entry = feedItems[i];
         entry.left -= step;
@@ -748,7 +940,20 @@ export function createUI({ root, onPlay, onMute, onDive, onMenu, muted } = {}) {
         }
       } else if (event.type === 'death') {
         pushFeed(event);
-        if (event.killerId === playerId && playerId >= 0 && event.id !== playerId) say(t('{0} kırıldı', event.name || t('Adsız')), 1.8);
+        if (event.killerId === playerId && playerId >= 0 && event.id !== playerId) {
+          const name = event.name || t('Adsız');
+          say(event.crown ? t('Kum kralı {0} kırıldı', name) : event.streak > 1 ? t('{0} kırıldı, art arda {1}', name, event.streak) : t('{0} kırıldı', name), 1.8);
+        }
+      } else if (event.type === 'skim' && event.id === playerId) {
+        say(event.chain > 1 ? t('Kıl payı x{0}, +{1}', event.chain, event.bonus) : t('Kıl payı, +{0}', event.bonus), 1.2);
+      } else if (event.type === 'scare' && event.id === playerId) {
+        if (event.count) say(t('{0} solucan ürktü', event.count), 1.4);
+        else if (event.bold) say(t('Bu dev aldırmadı'), 1.4);
+      } else if (event.type === 'geyser-warn') {
+        say(t('Kum kabarıyor, kızıltuz püskürecek. Haritada halkaya bak.'), 3.2);
+      } else if (event.type === 'crown' && event.id === playerId && !wasRiding) {
+        wasRiding = true;
+        say(t('Artık kum kralı sensin'), 2.4);
       } else if (event.type === 'slam' && event.id === playerId) {
         const strength = clamp(event.strength || 0, 0, 1);
         const time = airTime || lastAirTime;

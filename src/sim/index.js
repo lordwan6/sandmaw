@@ -1,7 +1,7 @@
 // Sandmaw simülasyonu. three.js'e ve tarayıcıya bağımlı değildir; Node'da da çalışır.
 // Sözleşme: docs/TASARIM.md. Kullanım: createSim({...}) -> spawnPlayer / step / drainEvents / state
-import { CREATURE, SKINS, WORLD } from '../config.js';
-import { STEP, RULES, PLUNGE, VEIN, TEMPER } from './tuning.js';
+import { CREATURE, FREE_SKINS, MODES, ROAR, SKINS, WORLD } from '../config.js';
+import { STEP, RULES, PLUNGE, VEIN, TEMPER, SKIM, SPOILS, GEYSER } from './tuning.js';
 import { clamp, ease, lerp, makeRng, segSeg2 } from './util.js';
 import { Body } from './body.js';
 import { BodyGrid, touches } from './bodygrid.js';
@@ -12,9 +12,10 @@ import { Temper } from './temper.js';
 const NO_EVENTS = Object.freeze([]);
 const TAU = Math.PI * 2;
 
-export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius, botCount = 7, names = BOT_NAMES } = {}) {
+export function createSim({ seed = 1, heightAt, arenaRadius: fullRadius = WORLD.arenaRadius, botCount = 7, names = BOT_NAMES, lively = false } = {}) {
   if (typeof heightAt !== 'function') throw new TypeError('createSim: heightAt(x, z) gerekli');
   const rng = makeRng(seed);
+  let arenaRadius = fullRadius; // kapanan fırtınada daralır
   const bots = Math.min(botCount, CREATURE.maxCreatures - 1);
 
   const bodies = []; // 0..bots-1 bot, sonda (varsa) oyuncu
@@ -29,11 +30,28 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
   const salt = new SaltField({ rng, arenaRadius });
   const grid = new BodyGrid(bodies, CREATURE.maxCreatures);
   const world = { bodies, salt, grid, arenaRadius };
-  const state = { time: 0, playerId: -1, creatures: [], salt: salt.pub };
+  const state = { time: 0, playerId: -1, creatures: [], salt: salt.pub, arenaRadius, mode: 'serbest', clock: 0, left: 0, rivals: 0, crown: -1, geyser: null };
 
   let events = [];
   let nextId = 1;
   let player = null;
+
+  // Tür, püskürme ve ganimet
+  const luck = makeRng(seed ^ 0x2f6e2b1); // püskürmelerin kendi rastgelesi
+  const between = ([a, b]) => lerp(a, b, luck());
+  let mode = MODES.serbest;
+  let over = false; // sürüş kuralla bitti (süre doldu ya da son kalan oldu)
+  let sweepIn = 0;
+  let crownIn = 0;
+  let geyserIn = between(GEYSER.first);
+  let skimTime = 0;
+  let skimBody = -1;
+  let skimWait = 0; // aynı gövdeyi yeniden saymaya kalan
+  let skimLast = -1;
+  let chain = 0;
+  let chainLeft = 0;
+  let streak = 0;
+  let streakLeft = 0;
 
   const spot = { x: 0, z: 0, heading: 0 };
 
@@ -114,7 +132,7 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
 
   function spawnBot(slot, range) {
     const mass = Math.round(lerp(range[0], range[1], Math.pow(rng(), 1.9)));
-    const info = { name: freeName(), skin: Math.floor(rng() * SKINS.length), isPlayer: false, mass };
+    const info = { name: freeName(), skin: Math.floor(rng() * FREE_SKINS), isPlayer: false, mass };
     place(bodies[slot], info, findSpot(mass, slot, 0.88));
     drivers[slot].reset();
   }
@@ -134,8 +152,183 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
     };
     place(player, info, findSpot(info.mass, player.index, 0.7));
     state.playerId = player.c.id;
+    over = false;
+    state.clock = 0;
+    skimTime = skimWait = chain = chainLeft = streak = streakLeft = 0;
+    skimBody = skimLast = -1;
     grid.rebuild();
     return player.c;
+  }
+
+  function setArena(radius) {
+    arenaRadius = world.arenaRadius = state.arenaRadius = radius;
+  }
+
+  // Yeni oyun türü. Serbestten serbeste geçerken dünya sürer; yoksa herkes baştan başlar.
+  function start(id = 'serbest') {
+    const next = MODES[id] ?? MODES.serbest;
+    const fresh = mode !== MODES.serbest || next !== MODES.serbest;
+    mode = next;
+    over = false;
+    state.mode = next.id;
+    state.clock = 0;
+    state.left = next.seconds ?? 0;
+    state.rivals = bots;
+    if (!fresh) return;
+    setArena(fullRadius);
+    salt.refill(fullRadius);
+    state.geyser = null;
+    state.crown = -1;
+    geyserIn = between(GEYSER.first);
+    for (const b of bodies) b.c.alive = false;
+    for (let i = 0; i < bots; i++) spawnBot(i, i < bots - RULES.smallBots ? RULES.botMass : RULES.smallMass);
+    grid.rebuild();
+  }
+
+  // Süre, daralan arena ve son kalan
+  function runMode(dt) {
+    let rivals = 0;
+    for (let i = 0; i < bots; i++) if (bodies[i].c.alive) rivals++;
+    state.rivals = rivals;
+    if (over || mode === MODES.serbest || !player?.c.alive) return;
+    state.clock += dt;
+    if (mode.seconds) {
+      state.left = Math.max(0, mode.seconds - state.clock);
+      if (state.left === 0) {
+        over = true;
+        events.push({ type: 'finish', id: player.c.id, reason: 'time' });
+      }
+      return;
+    }
+    const { calm, over: span, radius, end, endOver } = mode.closing;
+    const late = clamp((state.clock - calm - span) / endOver, 0, 1);
+    setArena(late > 0 ? lerp(radius, end, late) : lerp(fullRadius, radius, clamp((state.clock - calm) / span, 0, 1)));
+    sweepIn -= dt;
+    if (sweepIn <= 0 && state.clock > calm) {
+      sweepIn = 1;
+      salt.shrink(arenaRadius, Math.max(0.2, (arenaRadius / fullRadius) ** 2));
+    }
+    if (rivals === 0) {
+      over = true;
+      events.push({ type: 'finish', id: player.c.id, reason: 'last' });
+    }
+  }
+
+  // Taç en iri solucanındır
+  function crownBiggest(dt) {
+    crownIn -= dt;
+    if (crownIn > 0) return;
+    crownIn = 0.5;
+    let best = null;
+    for (const b of bodies) if (b.c.alive && b.c.mass >= SPOILS.crownFrom && (!best || b.c.mass > best.mass)) best = b.c;
+    const id = best ? best.id : -1;
+    if (id === state.crown) return;
+    state.crown = id;
+    if (best) events.push({ type: 'crown', id, x: best.x, y: best.y, z: best.z, name: best.name });
+  }
+
+  // Kızıltuz püskürmesi: kabarır, fışkırır, söner
+  function runGeyser(dt) {
+    const g = state.geyser;
+    if (!g) {
+      geyserIn -= dt;
+      if (geyserIn > 0) return;
+      const at = { x: 0, z: 0 };
+      let best = -Infinity;
+      for (let t = 0; t < 12; t++) {
+        const r = arenaRadius * 0.74 * Math.sqrt(luck());
+        const a = luck() * TAU;
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        let near = 420;
+        for (const b of bodies) if (b.c.alive) near = Math.min(near, Math.hypot(b.c.x - x, b.c.z - z));
+        // Oyuncu yetişebilsin
+        const away = player?.c.alive ? Math.max(0, Math.hypot(player.c.x - x, player.c.z - z) - 480) : 0;
+        const score = near - away * 0.8;
+        if (score > best) {
+          best = score;
+          at.x = x;
+          at.z = z;
+        }
+      }
+      state.geyser = { ...at, y: heightAt(at.x, at.z), phase: 'warn', left: GEYSER.warn, taken: false };
+      events.push({ type: 'geyser-warn', id: -1, x: at.x, y: state.geyser.y, z: at.z });
+      return;
+    }
+    g.left -= dt;
+    if (g.phase === 'pour') salt.spring(g.x, g.z, GEYSER.radius, dt / GEYSER.pour);
+    if (g.phase !== 'warn' && !g.taken && player?.c.alive && !player.under && (player.c.x - g.x) ** 2 + (player.c.z - g.z) ** 2 < GEYSER.reach ** 2) {
+      g.taken = true;
+      events.push({ type: 'geyser-reach', id: player.c.id, x: g.x, y: g.y, z: g.z });
+    }
+    if (g.left > 0) return;
+    if (g.phase === 'warn') {
+      g.phase = 'pour';
+      g.left = GEYSER.pour;
+      events.push({ type: 'geyser', id: -1, x: g.x, y: g.y, z: g.z, strength: 1 });
+    } else if (g.phase === 'pour') {
+      g.phase = 'rest';
+      g.left = GEYSER.stay;
+    } else {
+      state.geyser = null;
+      geyserIn = between(GEYSER.every);
+    }
+  }
+
+  // Kıl payı geçiş yalnız oyuncu için sayılır
+  function skim(dt) {
+    skimWait -= dt;
+    if (chain > 0 && (chainLeft -= dt) <= 0) chain = 0;
+    if (streak > 0 && (streakLeft -= dt) <= 0) streak = 0;
+    if (!player?.c.alive) return;
+    const c = player.c;
+    const near = player.under || c.airborne || player.age < 3 ? -1
+      : grid.sweep(player.qx, player.qz, player.sx, player.sz, player.index, nose(c) + c.radius * SKIM.gap, player.sy, c.radius, player.sb, true);
+    const lasted = near >= 0 && near === skimBody ? skimTime + dt : skimTime;
+    const done = near !== skimBody || lasted >= SKIM.most;
+    if (done && skimBody >= 0 && lasted >= SKIM.hold && !(skimBody === skimLast && skimWait > 0) && bodies[skimBody].c.alive) {
+      chain = Math.min(5, chain + 1);
+      chainLeft = SKIM.chain;
+      skimLast = skimBody;
+      skimWait = SKIM.again;
+      c.stamina = Math.min(1, c.stamina + SKIM.stamina);
+      player.pending += SKIM.mass * chain;
+      events.push({ type: 'skim', id: c.id, x: c.x, y: c.y, z: c.z, chain, bonus: SKIM.mass * chain, name: bodies[skimBody].c.name });
+    }
+    skimTime = near === skimBody && !done ? lasted : 0;
+    skimBody = near;
+  }
+
+  // Oyuncunun böğürmesi: yakındaki, çok iri olmayan herkes ürker
+  function roar() {
+    const c = player?.c;
+    if (!c?.alive) return;
+    let count = 0;
+    let bold = 0;
+    for (let i = 0; i < bots; i++) {
+      const o = bodies[i].c;
+      if (!o.alive || Math.hypot(o.x - c.x, o.z - c.z) > ROAR.range) continue;
+      if (o.mass > c.mass * ROAR.brave) {
+        bold++;
+        continue;
+      }
+      count++;
+      drivers[i].scare(c.x, c.z, ROAR.fear);
+      if (o.diving) bodies[i].order(-1);
+    }
+    events.push({ type: 'scare', id: c.id, x: c.x, y: c.y, z: c.z, count, bold });
+  }
+
+  // Kıranın ganimeti: nefes ve güç tazelenir, art arda kırış ve kral kütle verir
+  function spoils(body, crowned) {
+    const c = body.c;
+    c.stamina = c.breath = 1;
+    streak = streakLeft > 0 ? streak + 1 : 1;
+    streakLeft = SPOILS.streak;
+    let bonus = crowned ? SPOILS.crownMass : 0;
+    if (streak > 1) bonus += SPOILS.streakMass * streak;
+    body.pending += bonus;
+    return bonus;
   }
 
   function finish(slot) {
@@ -146,10 +339,14 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
     c.mass += body.pending; // yolda kalan lokma da yığına düşer
     body.pending = 0;
     if (by) by.kills++;
+    const crown = c.id === state.crown;
+    if (crown) crownIn = 0;
+    const bonus = by && by.isPlayer && by.alive && !dead[killer[slot]] ? spoils(bodies[killer[slot]], crown) : 0;
     events.push({
       type: 'death', id: c.id, killerId: by ? by.id : -1,
       reason: dead[slot] === 1 ? 'body' : dead[slot] === 2 ? 'head' : 'storm',
       x: c.x, y: c.y, z: c.z, name: c.name, killerName: by ? by.name : '',
+      crown, bonus, streak: by?.isPlayer ? streak : 0,
     });
     salt.seam(c);
     body.respawnIn = lerp(RULES.respawn[0], RULES.respawn[1], rng());
@@ -267,8 +464,8 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
       const c = body.c;
       if (!c.alive) {
         if (body !== player) {
-          body.respawnIn -= dt;
-          if (body.respawnIn <= 0) spawnBot(i, RULES.botRespawnMass);
+          if (!mode.closing) body.respawnIn -= dt;
+          if (!mode.closing && body.respawnIn <= 0) spawnBot(i, RULES.botRespawnMass);
         }
         continue;
       }
@@ -314,6 +511,10 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
       graze(dt, body);
       openJaw(dt, body);
     }
+    skim(dt);
+    crownBiggest(dt);
+    if (lively) runGeyser(dt);
+    runMode(dt);
     salt.update(dt, nearHead);
     salt.flush();
   }
@@ -327,6 +528,7 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
     const input = raw >= -1 && raw <= 1 ? raw : raw > 1 ? 1 : raw < -1 ? -1 : 0; // NaN -> 0
     const d = control ? control.dive : 0;
     const boost = control ? control.boost === true : false;
+    if (control?.roar === true) roar();
     // Dalış komutu tek seferliktir: yalnız ilk alt adımda verilir
     for (let i = 0; i < n; i++) substep(h, input, i > 0 ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0, boost);
   }
@@ -349,7 +551,12 @@ export function createSim({ seed = 1, heightAt, arenaRadius = WORLD.arenaRadius,
 
   return {
     state,
+    start,
     spawnPlayer,
+    // Sürüş yarıda bırakıldı: oyuncu sahneden çekilir
+    leave() {
+      if (player) player.c.alive = false;
+    },
     step,
     drainEvents,
     // Yalnız testler ve geliştirme araçları için: yaratığı istenen yere koy, girdisini sabitle

@@ -2,6 +2,8 @@
 
 # Sandmaw
 
+**[Play it in your browser](https://lordwan6.github.io/sandmaw/)**
+
 A single-player 3D arena game for the browser. You are a small human standing on the back of a mountain-sized creature that never stops moving.
 You steer it by pulling its shell plates with hooked ropes, dive under the dunes, follow red mineral veins to grow, and make rivals crash into your body.
 
@@ -29,9 +31,21 @@ The interface is available in English and Turkish. It follows your browser langu
       <sub>Press E and the spiral mouth opens.</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <img src="docs/images/menu.jpg" width="100%" alt="Main menu with the Sandmaw logo, a name field and six shell colours."><br>
+      <img src="docs/images/menu.jpg" width="100%" alt="Main menu with the Sandmaw logo, three game modes, a name field and nine shell colours."><br>
       <b>Menu</b><br>
-      <sub>Pick a name and one of six shells.</sub>
+      <sub>Pick a mode, a name and a shell.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/images/storm.jpg" width="100%" alt="Closing storm: the display shows three rivals left and a 750 m arena, and the storm wall is visible at the edge of the round map."><br>
+      <b>Closing storm</b><br>
+      <sub>The arena shrinks until one worm is left.</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/images/gold.jpg" width="100%" alt="Riding a creature with the gold shell across the dunes."><br>
+      <b>Gold shell</b><br>
+      <sub>Finish 14 goals to unlock it.</sub>
     </td>
   </tr>
 </table>
@@ -45,8 +59,24 @@ The interface is available in English and Turkish. It follows your browser langu
 | Shift or left mouse button | Boost |
 | E | Roar |
 | C (hold) | Far view |
+| Esc or P | Pause |
+
+Gamepad: left stick steers, A dives, RT boosts, B roars, LT far view, Start pauses.
 
 To defeat a rival, cut in front of it: a creature dies when its head hits another body.
+
+## Game modes
+
+- **Free ride:** no timer, just keep growing.
+- **Three minutes:** score as much as you can before time runs out.
+- **Closing storm:** the storm wall moves in, nobody comes back, and the last one standing wins.
+
+## Tricks
+
+- **Roar** to scare nearby worms. They turn away in panic, and buried ones come up. Much bigger worms ignore you.
+- **Graze** past a body without touching it to win stamina and mass. Grazes in a row give more.
+- **Watch the map.** A ring marks where redsalt is about to erupt, and a crown marks the sand king, the biggest worm. Breaking it gives extra mass.
+- **Finish goals** to unlock three more shells. Records and goals are saved in your browser.
 
 ## How it works
 
@@ -87,6 +117,6 @@ Code comments are in Turkish.
 
 ## Privacy
 
-The game has no accounts, no server and no analytics. Your name, shell, language and sound settings stay in your browser's local storage.
+The game has no accounts, no server and no analytics. Your name, settings, goals and records stay in your browser's local storage.
 
 Built with [Three.js](https://threejs.org), [Vite](https://vite.dev) and [Blender](https://www.blender.org).

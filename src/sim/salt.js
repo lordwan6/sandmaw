@@ -39,13 +39,52 @@ export class SaltField {
     this.patchX = rng() * 1000;
     this.patchZ = rng() * 1000;
 
+    this.fill();
+  }
+
+  fill() {
     for (let i = 0; i < SALT.veins; i++) {
       this.traceVein(null);
       for (let k = 0; k < this.touchedCount; k++) this.add(this.touched[k], this.scratch[this.touched[k]]);
       this.release();
     }
     this.target = this.total;
+    this.full = undefined;
     this.flush();
+  }
+
+  // Kumu baştan serer (yeni oyun)
+  refill(arenaRadius) {
+    this.arenaRadius = Math.min(arenaRadius, HALF - 24);
+    for (const b of this.blooms) b.n = 0;
+    this.coming = 0;
+    for (let i = 0; i < this.amount.length; i++) this.set(i, 0);
+    this.total = 0;
+    this.coarse.fill(0);
+    this.fill();
+  }
+
+  // Arena daralınca: yeni damarlar içeride açılır, fırtınada kalan tuz savrulup gider.
+  // 'share' haritada tutulacak miktarın başlangıca oranı
+  shrink(arenaRadius, share) {
+    this.arenaRadius = Math.min(arenaRadius, HALF - 24);
+    if (this.full === undefined) this.full = this.target;
+    this.target = this.full * share;
+    const lim = (arenaRadius + 30) ** 2;
+    for (let r = 0; r < RES; r++) {
+      const z2 = ((r + 0.5) * CELL - HALF) ** 2;
+      for (let c = 0; c < RES; c++) {
+        const i = r * RES + c;
+        if (this.amount[i] !== 0 && z2 + ((c + 0.5) * CELL - HALF) ** 2 > lim) this.set(i, 0);
+      }
+    }
+  }
+
+  // Püskürme: yuvarlak bir göze kızıltuz yayar. share: bu adımda eklenen pay
+  spring(x, z, radius, share) {
+    this.stamp(x, z, radius, 1, false);
+    for (let k = 0; k < this.touchedCount; k++) this.add(this.touched[k], this.scratch[this.touched[k]] * share);
+    this.release();
   }
 
   // --- Hücre işlemleri
